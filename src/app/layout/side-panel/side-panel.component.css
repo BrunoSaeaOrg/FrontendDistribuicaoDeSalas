@@ -98,8 +98,16 @@
   /* Absorve a folga vertical do painel (o "Sair" fica no avatar do cabecalho). */
   flex: 1 1 auto;
   min-height: 0;
-  /* Sem scroll: os itens de navegacao cabem inteiros, sem barra interna. */
-  overflow: hidden;
+  /*
+   * Rola só quando os itens não cabem (no Clássico, com título e descrição, os 10 itens passam da
+   * altura do painel e o último, Permissões, ficava cortado). Barra fina; o item ativo entra na
+   * vista sozinho (SidePanelComponent). Na horizontal continua cortando, por causa da margem abaixo.
+   */
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--saea-ink-faint) 45%, transparent) transparent;
   /*
    * O fundo do item ativo avanca sobre o respiro do painel. A margem negativa fica
    * na lista, nao nos itens: com ela nos itens, o overflow acima cortava 8px de cada

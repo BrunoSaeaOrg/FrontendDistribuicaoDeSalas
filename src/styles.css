@@ -110,3 +110,65 @@ html {
 .saea-carregavel {
   position: relative;
 }
+
+/*
+ * Tela de Permissões da lib (/permissoes). Sozinha ela cresce com o conteúdo (muitas telas = página
+ * alta); aqui segue a regra de altura acima: ocupa a área de conteúdo e a página não rola. Os cartões de
+ * quem recebe o acesso, a faixa e a legenda ficam com a altura deles; a área dos grupos fica com o resto,
+ * e cada grupo tem no máximo essa altura: o cabeçalho (nome e "Todas") fica parado e só a lista de telas
+ * rola. Só em janela muito baixa (grupos com menos de 180px: o cabeçalho e quase duas telas) a tela
+ * inteira volta a rolar, para a lista não ficar minúscula.
+ * Os nomes das classes são os da lib (0.9): se a lib mudar o template, conferir aqui.
+ * No celular nada muda: quem rola é a .saea-main--mobile.
+ */
+.saea-main:not(.saea-main--mobile) > saea-permissions-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+/* Do card até a seção das telas, cada nível cresce até o fim da área (sem encolher abaixo do conteúdo). */
+.saea-main:not(.saea-main--mobile) > saea-permissions-page > saea-card,
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-card__body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__content,
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__access {
+  flex: 1 0 auto;
+}
+
+/*
+ * A área dos grupos: o resto da altura. container-type: size faz a altura dela não depender das telas
+ * listadas (é isso que impede a página de crescer) e dá a medida para o max-height dos grupos (100cqh).
+ * Grupos empilhados (janela estreita) passam da área: aí ela rola por dentro.
+ */
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__groups {
+  flex: 1 0 0;
+  min-height: 180px;
+  container-type: size;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__group {
+  display: flex;
+  flex-direction: column;
+  max-height: 100cqh;
+}
+
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__group-head {
+  flex-shrink: 0;
+}
+
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__rows {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}

@@ -4,7 +4,7 @@
 } @else if (breakpoint.isMobile()) {
   <div class="saea-shell saea-shell--mobile">
     <app-mobile-nav
-      [items]="navItems"
+      [items]="navItems()"
       [activeRoute]="activeRoute()"
       [currentLabel]="currentBreadcrumbLabel()"
       (itemClick)="onItemClick($event)"
@@ -22,7 +22,7 @@
     <div class="saea-body">
       <div class="saea-side-wrap">
         <app-side-panel
-          [items]="navItems"
+          [items]="navItems()"
           [collapsed]="navCollapsed()"
           [activeRoute]="activeRoute()"
           variante="lateral"
@@ -48,7 +48,7 @@
     <div class="saea-body">
       <div class="saea-side-wrap">
         <app-side-panel
-          [items]="navItems"
+          [items]="navItems()"
           [collapsed]="navCollapsed()"
           [activeRoute]="activeRoute()"
           (toggle)="navCollapsed.set(!navCollapsed())"

@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  Injector,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  output,
+} from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { LayoutApp } from '../../core/services/layout.service';
 
@@ -67,4 +77,21 @@ export class SidePanelComponent {
 
   readonly toggle = output<void>();
   readonly itemClick = output<SidePanelItem>();
+
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+
+  constructor() {
+    // Com a lista rolando (muitos itens), o item da tela aberta pode estar fora da vista: traz para ela
+    // depois de desenhar (ao abrir o app, ao trocar de tela e quando o menu ganha itens).
+    effect(() => {
+      this.activeRoute();
+      this.items();
+      this.collapsed();
+      afterNextRender(
+        () => this.host.nativeElement.querySelector('.saea-side-item--active')?.scrollIntoView?.({ block: 'nearest' }),
+        { injector: this.injector },
+      );
+    });
+  }
 }

@@ -1,9 +1,12 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { filter, map, startWith } from 'rxjs';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { environment } from '../environments/environment';
+import { SaeaScreenMeta } from '@sistemas-saea/saea-design-system/permissions';
+import { routes } from './app.routes';
+import { ROTA_SEM_ACESSO, primeiraTelaLiberada } from './core/auth/tela-liberada.guard';
 import { BreakpointService } from './core/services/breakpoint.service';
+import { MinhasPermissoesService } from './core/services/minhas-permissoes.service';
 import { LayoutService } from './core/services/layout.service';
 import { UsuarioService } from './core/services/usuario.service';
 import { HeaderComponent } from './layout/header/header.component';
@@ -13,23 +16,23 @@ import { SidePanelComponent, SidePanelItem } from './layout/side-panel/side-pane
 import { BreadcrumbComponent, BreadcrumbItem } from './shared/ui/breadcrumb/breadcrumb.component';
 import { ToastStackComponent } from './shared/ui/toast/toast-stack.component';
 
-const NAV_ITEMS: SidePanelItem[] = [
-  { icon: 'space_dashboard', label: 'Painel', description: 'Ocupação e capacidade das salas.', route: 'painel' },
-  { icon: 'chair', label: 'Planta da sala', description: 'Disposição das carteiras e movimentação.', route: 'planta' },
-  { icon: 'groups', label: 'Salas → Turmas', description: 'Vínculo das turmas por turno.', route: 'turmas' },
-  { icon: 'inbox', label: 'Solicitações', description: 'Pedidos de novas carteiras.', route: 'solicitacoes' },
-  { icon: 'rule', label: 'Regras de ocupação', description: 'Critérios de capacidade física.', route: 'regras' },
-  { icon: 'bar_chart', label: 'Mapa de Ocupação', description: 'Total por unidade, turno, segmento, série e turma.', route: 'ocupacao' },
-  // Calendário com setas: levar as salas de um ano para o outro (o mesmo ícone do aviso dentro da tela).
-  { icon: 'event_repeat', label: 'Sala por Ano Letivo', description: 'Copiar salas e carteiras para outro ano, por unidade.', route: 'salas-por-ano' },
-  // Em construção: some do menu (desktop e mobile) junto com a rota, pelo environment.
-  ...(environment.telaVincularAlunos
-    ? [
-        { icon: 'person_add', label: 'Pré-enturmação', description: 'Mover alunos entre as turmas da sala.', route: 'vincular-alunos' },
-        { icon: 'group_add', label: 'Enturmação', description: 'Enturmar na matrícula os alunos pendentes e ver a situação de cada um.', route: 'enturmacao' },
-      ]
-    : []),
-];
+/**
+ * O menu sai das rotas com `data.saeaMenu` (app.routes.ts), as mesmas que a tela de Permissões lista,
+ * na mesma ordem; a de Permissões (da biblioteca) fica por último. As telas em construção somem junto
+ * com a rota, pelo environment.
+ */
+const NAV_ITEMS: SidePanelItem[] = routes.flatMap((r) => {
+  const menu = r.data?.['saeaMenu'] as SaeaScreenMeta | false | undefined;
+  if (!r.path || !menu) return [];
+  return [
+    {
+      icon: menu.icon ?? 'web_asset',
+      label: menu.label ?? (r.data?.['breadcrumb'] as string | undefined) ?? r.path,
+      description: menu.description,
+      route: r.path,
+    },
+  ];
+});
 
 @Component({
   selector: 'app-root',
@@ -56,7 +59,9 @@ export class App {
   readonly breakpoint = inject(BreakpointService);
   readonly layout = inject(LayoutService);
 
-  readonly navItems = NAV_ITEMS;
+  /** O que quem entrou pode ver: o menu esconde as telas com Ver negado (e Permissões sem Ver permitido). */
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+  readonly navItems = computed(() => NAV_ITEMS.filter((item) => this.minhasPermissoes.podeVerTela(item.route)));
   readonly navCollapsed = signal(false);
 
   private readonly currentUrl = toSignal(
@@ -84,6 +89,24 @@ export class App {
     { label: 'Infraestrutura' },
     { label: this.currentBreadcrumbLabel() },
   ]);
+
+  constructor() {
+    // As permissões foram relidas (gravação na tela de Permissões, volta para a aba): se a tela aberta
+    // ficou escondida, vai para a primeira liberada; na "Sem acesso", sai assim que alguma for liberada.
+    effect(() => {
+      if (!this.minhasPermissoes.carregadas()) return;
+      const rota = this.activeRoute().split(/[?#;]/)[0];
+      // Antes da primeira navegação terminar, a rota é o 'painel' de partida, não a tela de verdade: ali
+      // quem decide é o telaLiberadaGuard.
+      if (!untracked(() => this.router.navigated)) return;
+      const telasLiberadas = this.navItems();
+      const sair =
+        rota === ROTA_SEM_ACESSO
+          ? telasLiberadas.length > 0
+          : NAV_ITEMS.some((item) => item.route === rota) && !telasLiberadas.some((item) => item.route === rota);
+      if (sair) untracked(() => this.router.navigateByUrl(primeiraTelaLiberada(this.router, this.minhasPermissoes)));
+    });
+  }
 
   onItemClick(item: SidePanelItem): void {
     this.router.navigate([item.route]);
