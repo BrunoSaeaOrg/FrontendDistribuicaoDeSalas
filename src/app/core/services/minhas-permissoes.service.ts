@@ -121,10 +121,21 @@ export class MinhasPermissoesService {
 
   /**
    * A tela aparece no menu e abre? Permissões precisa de Ver permitido; as outras só ficam de fora com
-   * Ver negado. Só esconde no front: os endpoints das telas não conferem as permissões.
+   * Ver negado. O backend também confere, nos endpoints que gravam ([SaeaPermissao]).
    */
   podeVerTela(rota: string): boolean {
     return normalizar(rota) === ROTA_PERMISSOES ? this.podeVerPermissoes() : !this.nega(rota, 1);
+  }
+
+  /**
+   * Pode alterar na tela? Vê a tela e o Alterar dela não está negado: é o que o nível "Ver" da tela de
+   * Permissões trava (sem regra, pode, como antes). Permissões precisa de Ver e Alterar permitidos.
+   * As telas escondem as ações que gravam; o endpoint responde 403 do mesmo jeito.
+   */
+  podeEditar(rota: string): boolean {
+    return normalizar(rota) === ROTA_PERMISSOES
+      ? this.podeVerPermissoes() && this.pode(ROTA_PERMISSOES, 3)
+      : this.podeVerTela(rota) && !this.nega(rota, 3);
   }
 
   private ler(seFalhar: 'zerar' | 'manter'): Promise<void> {

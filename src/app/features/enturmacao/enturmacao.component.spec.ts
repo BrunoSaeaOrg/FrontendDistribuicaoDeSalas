@@ -4,6 +4,7 @@ import { Observable, of, Subject, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { Unidade } from '../../core/models';
 import { ApiEnturmacaoParaImportarDto, ApiEnturmacaoResultadoDto, ApiTurmaEnturmacaoDto } from '../../core/models/ocupacao-api.model';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
 import { SalasService } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -72,10 +73,13 @@ describe('EnturmacaoComponent', () => {
   let confirmar: ReturnType<typeof vi.fn>;
   let toast: { info: ReturnType<typeof vi.fn>; success: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn>; danger: ReturnType<typeof vi.fn> };
   const anoLetivo = signal('2027');
+  /** O nível da tela de Permissões: false = "Ver" (Alterar negado). */
+  const podeEditar = signal(true);
 
   function montar(resposta: () => Observable<ApiEnturmacaoParaImportarDto[]> = () => of(ALUNOS)): void {
     // A unidade lembrada de um teste não pré-carrega no outro.
     localStorage.clear();
+    podeEditar.set(true);
     anoLetivo.set('2027');
     getLista = vi.fn(resposta);
     importar = vi.fn();
@@ -111,6 +115,7 @@ describe('EnturmacaoComponent', () => {
         },
         { provide: ToastService, useValue: toast },
         { provide: ConfirmDialogService, useValue: { confirm: confirmar } },
+        { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } },
       ],
     });
     fixture = TestBed.createComponent(EnturmacaoComponent);
@@ -335,6 +340,30 @@ describe('EnturmacaoComponent', () => {
     expect(nomes()).toEqual(['Ana', 'Carla']);
     const el = fixture.nativeElement as HTMLElement;
     expect([...el.querySelectorAll('tbody app-badge')].map((b) => b.textContent?.trim())).toEqual(['Enturmado', 'Enturmado']);
+  });
+
+  it('nível "Ver" da tela de Permissões: somem o Enturmar, as caixas de marcar e a troca de turma, e nada grava', async () => {
+    montar();
+    abrir();
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    expect(el.querySelector('.en-importar')).not.toBeNull();
+    expect(el.querySelector('.en-trocar-turma')).not.toBeNull();
+
+    podeEditar.set(false);
+    fixture.detectChanges();
+    expect(el.querySelector('.en-acao')).toBeNull();
+    expect(el.querySelector('saea-checkbox')).toBeNull();
+    expect(el.querySelector('.en-trocar-turma')).toBeNull();
+    // A lista continua à vista, só para ler.
+    expect(nomes().length).toBeGreaterThan(0);
+
+    tela.definirMarcado('1', true);
+    await tela.importar();
+    tela.trocarTurma(tela.visiveis()[0], 'EF3B-M');
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(importar).not.toHaveBeenCalled();
+    expect(salvar).not.toHaveBeenCalled();
   });
 
   it('enturmar confirma, manda os marcados para a FV, avisa como ficou cada grupo e relê a lista', async () => {

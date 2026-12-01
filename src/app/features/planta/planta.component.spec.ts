@@ -6,6 +6,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { RegrasOcupacao } from '../../core/models';
 import { ApiAlunoEnturmacaoDto, ApiSalaDoAnoDto, ApiTurmaDto, ApiTurmaXSalaDto } from '../../core/models/ocupacao-api.model';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { RegrasService } from '../../core/services/regras.service';
 import { SalasService } from '../../core/services/salas.service';
 import { PlantaComponent } from './planta.component';
@@ -28,6 +29,11 @@ const sala = (codSala: string, carteiras: number): ApiSalaDoAnoDto => ({
   IDPERLET: 222,
   ANO: '2026',
 });
+
+/** O nível da tela de Permissões: false = "Ver" (Alterar negado). */
+const podeEditar = signal(true);
+const permissoes = { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } };
+beforeEach(() => podeEditar.set(true));
 
 describe('PlantaComponent: limite da regra de ocupação', () => {
   let transferir: ReturnType<typeof vi.fn>;
@@ -53,6 +59,7 @@ describe('PlantaComponent: limite da regra de ocupação', () => {
           },
         },
         { provide: AuthService, useValue: { currentUser: signal({ username: 'bruno' }) } },
+        permissoes,
         { provide: RegrasService, useValue: { regrasDaFilial: () => daFilial, carregarFiliais: () => {} } },
       ],
     });
@@ -109,6 +116,27 @@ describe('PlantaComponent: limite da regra de ocupação', () => {
     expect(planta.transferMaximo()).toBe(0);
     expect(planta.podeAvancarTransfer()).toBe(false);
     expect(planta.transferAvisoLimite()?.tone).toBe('danger');
+  });
+
+  it('nível "Ver" da tela de Permissões: some o "Transferir carteiras", nada arrasta e soltar não grava', () => {
+    const { fixture, planta, id } = criar();
+    planta.salaId.set(id('Sala 3'));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Transferir carteiras');
+    expect(el.querySelector('.planta-desk--draggable')).not.toBeNull();
+
+    podeEditar.set(false);
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Transferir carteiras');
+    expect(el.textContent).not.toContain('Arraste uma carteira vaga');
+    expect(el.querySelector('.planta-desk--draggable')).toBeNull();
+    expect(el.querySelector('[draggable="true"]')).toBeNull();
+
+    planta.onOutraSalaDrop(id('Sala 1'), { preventDefault: vi.fn() } as unknown as DragEvent);
+    planta.abrirTransferModal();
+    expect(planta.transferOpen()).toBe(false);
+    expect(transferir).not.toHaveBeenCalled();
   });
 
   it('soltar numa sala no limite não grava no RM', () => {
@@ -421,6 +449,7 @@ describe('PlantaComponent: carteiras ocupadas só com o ícone, e cabeçalho da 
           },
         },
         { provide: AuthService, useValue: { currentUser: signal({ username: 'bruno' }) } },
+        permissoes,
         {
           provide: RegrasService,
           useValue: { regrasDaFilial: () => ({ areaPorAluno: 1.5, pctMaximoUtilizacao: 90, permitirExcesso: false }), carregarFiliais: () => {} },

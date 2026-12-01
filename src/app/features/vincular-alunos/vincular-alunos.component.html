@@ -50,7 +50,7 @@
       />
     </div>
   } @else if (prontos()) {
-    <div class="va-lados">
+    <div class="va-lados" [class.va-lados--so-ver]="!podeEditar()">
       @if (origem(); as p) {
         <ng-container *ngTemplateOutlet="painel; context: { p: p }" />
       }
@@ -59,6 +59,7 @@
         marcados, ficam discretos; com marcados, o botão acende com quantos são. Para qual turma vão
         fica na dica e no rótulo do leitor de tela. Mover já grava no RM.
       -->
+      @if (podeEditar()) {
       <div class="va-meio" role="group" aria-label="Mover alunos entre as turmas">
         <button
           type="button"
@@ -90,6 +91,7 @@
           }
         </button>
       </div>
+      }
       @if (destino(); as p) {
         <ng-container *ngTemplateOutlet="painel; context: { p: p }" />
       }
@@ -149,6 +151,8 @@
           <span class="va-filtros-qtd" aria-hidden="true">{{ qtdFiltros }}</span>
         }
       </button>
+      <!-- No nível "Ver" (Alterar negado) não há o que marcar: nada se move. -->
+      @if (podeEditar()) {
       @let marcacao = estadoMarcarTodos(p.lado);
       <button
         type="button"
@@ -168,6 +172,7 @@
           }
         </span>
       </button>
+      }
     </div>
 
     <!--
@@ -204,7 +209,7 @@
           }
         </span>
       </p>
-      @if (p.lado === 'destino' && p.marcados > 0) {
+      @if (p.lado === 'destino' && p.marcados > 0 && podeEditar()) {
         <button
           type="button"
           class="va-mover-para"
@@ -253,17 +258,20 @@
             (dragstart)="iniciarArrasto(p.lado, a.id, $event)"
             (dragend)="terminarArrasto()"
           >
-            <div class="va-linha-topo">
+            <div class="va-linha-topo" [class.va-linha-topo--so-ver]="!podeEditar()">
               <!-- O travado (enturmado ou Inconsistente) não se move: sem a caixa de marcar, um cadeado no lugar, com o porquê na dica. -->
-              @if (travado(a)) {
-                <span class="material-icons va-linha-marca va-linha-travado" [attr.title]="motivoTravado(a)">lock</span>
-              } @else {
-                <saea-checkbox
-                  class="va-linha-marca"
-                  [checked]="marcado(p.lado, a.id)"
-                  (checkedChange)="definirMarcado(p.lado, a.id, $event)"
-                  [ariaLabel]="'Marcar ' + a.nome"
-                />
+              <!-- No nível "Ver", nem caixa nem cadeado: ninguém move, e a linha fica com foto e dados (va-linha-topo--so-ver). -->
+              @if (podeEditar()) {
+                @if (travado(a)) {
+                  <span class="material-icons va-linha-marca va-linha-travado" [attr.title]="motivoTravado(a)">lock</span>
+                } @else {
+                  <saea-checkbox
+                    class="va-linha-marca"
+                    [checked]="marcado(p.lado, a.id)"
+                    (checkedChange)="definirMarcado(p.lado, a.id, $event)"
+                    [ariaLabel]="'Marcar ' + a.nome"
+                  />
+                }
               }
               @if (foto(a); as src) {
                 <button

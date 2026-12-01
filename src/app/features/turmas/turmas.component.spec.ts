@@ -1,9 +1,10 @@
 import { signal } from '@angular/core';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ApiSalaDoAnoDto, ApiTurmaDto } from '../../core/models/ocupacao-api.model';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { RegrasService } from '../../core/services/regras.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dialog.service';
@@ -30,6 +31,11 @@ const sala = (codFilial: number, filial: string, codSala: string): ApiSalaDoAnoD
 // A CASJ tem duas filiais (2 e 13), e cada uma é uma unidade; a Sul tem a 6.
 const SALAS = [sala(2, 'CASJ', '17'), sala(13, 'CASJ', '5'), sala(6, 'Sul', '1')];
 
+/** O nível da tela de Permissões: false = "Ver" (Alterar negado). */
+const podeEditar = signal(true);
+const permissoes = { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } };
+beforeEach(() => podeEditar.set(true));
+
 describe('TurmasComponent: filtro de unidade', () => {
   function criar() {
     TestBed.configureTestingModule({
@@ -46,6 +52,7 @@ describe('TurmasComponent: filtro de unidade', () => {
         },
         { provide: AuthService, useValue: { currentUser: signal({ username: 'bruno' }) } },
         { provide: RegrasService, useValue: { regrasDaFilial: () => ({ areaPorAluno: 1.5, pctMaximoUtilizacao: 90, permitirExcesso: false }), carregarFiliais: () => {} } },
+        permissoes,
       ],
     });
     const fixture = TestBed.createComponent(TurmasComponent);
@@ -83,6 +90,7 @@ describe('TurmasComponent: filtro de unidade', () => {
 
 describe('TurmasComponent: turno indisponível', () => {
   let definir: ReturnType<typeof vi.fn>;
+  let fixture: ComponentFixture<TurmasComponent>;
   let confirmar: ReturnType<typeof vi.fn>;
 
   const livre = (codTurma: string, nome: string, turno: string): ApiTurmaDto => ({
@@ -118,9 +126,10 @@ describe('TurmasComponent: turno indisponível', () => {
         { provide: AuthService, useValue: { currentUser: signal({ username: 'bruno' }) } },
         { provide: RegrasService, useValue: { regrasDaFilial: () => ({ areaPorAluno: 1.5, pctMaximoUtilizacao: 90, permitirExcesso: false }), carregarFiliais: () => {} } },
         { provide: ConfirmDialogService, useValue: { confirm: confirmar } },
+        permissoes,
       ],
     });
-    const fixture = TestBed.createComponent(TurmasComponent);
+    fixture = TestBed.createComponent(TurmasComponent);
     fixture.detectChanges();
     return fixture.componentInstance;
   }
@@ -163,6 +172,26 @@ describe('TurmasComponent: turno indisponível', () => {
     expect(tela.dialogoMotivo()).toBe(false);
     expect([celula(tela, 'manha').motivoIndisponivel, opcoes(tela, 'manha')]).toEqual(['Pintura', []]);
     expect(celula(tela, 'tarde').motivoIndisponivel).toBe('Reservada');
+  });
+
+  it('nível "Ver" da tela de Permissões: o seletor e as ações somem, e nada grava', () => {
+    const tela = criar('Manhã: Pintura\nTarde: Reservada');
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelectorAll('.turmas-seletor').length).toBeGreaterThan(0);
+
+    podeEditar.set(false);
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.turmas-seletor').length).toBe(0);
+    expect(el.querySelector('.turmas-chip-acao')).toBeNull();
+    // O motivo da tarde continua visível, só para ler.
+    expect(el.textContent).toContain('Reservada');
+
+    const row = tela.rows()[0];
+    tela.aoEscolherAcao(row, celula(tela, 'manha'), 'indisponivel');
+    expect(tela.dialogoMotivo()).toBe(false);
+    tela.abrirMotivo(row, celula(tela, 'manha'));
+    expect(tela.dialogoMotivo()).toBe(false);
+    expect(definir).not.toHaveBeenCalled();
   });
 
   it('"Alterar motivo" abre o diálogo com o motivo de agora', () => {

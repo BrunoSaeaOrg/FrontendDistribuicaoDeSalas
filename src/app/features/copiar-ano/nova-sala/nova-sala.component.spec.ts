@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../../core/auth/auth.service';
 import { ApiSalaCriadaDto, ApiSalaNovaOpcoesDto, ApiSalaNovaUnidadeDto, ApiSalaPreCriadaDto } from '../../../core/models/ocupacao-api.model';
+import { MinhasPermissoesService } from '../../../core/services/minhas-permissoes.service';
 import { OcupacaoApiService } from '../../../core/services/ocupacao-api.service';
 import { RegrasService } from '../../../core/services/regras.service';
 import { SalasService } from '../../../core/services/salas.service';
@@ -100,6 +101,8 @@ describe('NovaSalaComponent (Sala por Ano Letivo → Nova sala)', () => {
   let api: { getOpcoesSalaNova: ReturnType<typeof vi.fn>; criarSala: ReturnType<typeof vi.fn> };
   let toast: { success: ReturnType<typeof vi.fn>; warning: ReturnType<typeof vi.fn> };
   let carregarFiliais: ReturnType<typeof vi.fn>;
+  /** O nível da tela Sala por Ano Letivo em Permissões: false = "Ver" (Alterar negado). */
+  const podeEditar = signal(true);
 
   async function abrir(opcoes = OPCOES): Promise<ComponentFixture<NovaSalaComponent>> {
     api.getOpcoesSalaNova.mockReturnValue(of(opcoes));
@@ -125,6 +128,7 @@ describe('NovaSalaComponent (Sala por Ano Letivo → Nova sala)', () => {
     };
     toast = { success: vi.fn(), warning: vi.fn() };
     carregarFiliais = vi.fn();
+    podeEditar.set(true);
     TestBed.configureTestingModule({
       imports: [NovaSalaComponent],
       providers: [
@@ -137,6 +141,7 @@ describe('NovaSalaComponent (Sala por Ano Letivo → Nova sala)', () => {
         // Como nas outras telas: o RM chama as três filiais da CASJ de "CASJ" (UNIDADE).
         { provide: SalasService, useValue: { filiais: signal(new Map([[2, 'CASJ'], [13, 'CASJ']])) } },
         { provide: ToastService, useValue: toast },
+        { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } },
       ],
     });
   });
@@ -199,6 +204,20 @@ describe('NovaSalaComponent (Sala por Ano Letivo → Nova sala)', () => {
 
     expect([tela.erroDe('andar'), tela.erroDe('capacidade')]).toEqual(['Escolha o andar.', 'De 1 a 500 lugares.']);
     expect(api.criarSala).not.toHaveBeenCalled();
+  });
+
+  it('nível "Ver" da tela Sala por Ano Letivo: Criar sala não grava', async () => {
+    podeEditar.set(false);
+    const fixture = await abrir();
+    const tela = fixture.componentInstance;
+    tela.escolherUnidade(2);
+    tela.andar.set('1');
+    tela.area.set('48,5');
+    fixture.detectChanges();
+
+    await tela.criar();
+    expect(api.criarSala).not.toHaveBeenCalled();
+    expect(tela.open()).toBe(true);
   });
 
   it('Criar sala manda a sala, avisa, fecha e conta para a tela', async () => {

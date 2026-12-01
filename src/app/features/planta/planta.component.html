@@ -110,9 +110,9 @@
                 <div
                   class="planta-desk planta-desk--{{ desk.kind }}"
                   [class.planta-desk--acima]="desk.acimaDoLimite"
-                  [class.planta-desk--draggable]="desk.kind === 'vaga' && uiMode.editorMode() && !transferindo()"
-                  [title]="desk.kind === 'vaga' && uiMode.editorMode() ? 'Arraste para mover esta carteira para outra sala' : desk.tooltip"
-                  [draggable]="desk.kind === 'vaga' && uiMode.editorMode() && !transferindo()"
+                  [class.planta-desk--draggable]="desk.kind === 'vaga' && editavel() && !transferindo()"
+                  [title]="desk.kind === 'vaga' && editavel() ? 'Arraste para mover esta carteira para outra sala' : desk.tooltip"
+                  [draggable]="desk.kind === 'vaga' && editavel() && !transferindo()"
                   (dragstart)="onDeskDragStart(desk, $event)"
                   (dragend)="onDeskDragEnd()"
                 >
@@ -139,7 +139,7 @@
       </app-card>
 
       <app-card class="saea-card-fill" title="Outras salas da unidade">
-        @if (uiMode.editorMode()) {
+        @if (editavel()) {
           <p class="planta-outras-dica">Arraste uma carteira vaga até uma sala para transferir.</p>
         }
         <div class="planta-outras saea-scroll">

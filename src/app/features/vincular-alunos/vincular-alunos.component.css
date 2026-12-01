@@ -73,6 +73,12 @@
   grid-template-rows: minmax(0, 1fr);
   gap: var(--sp-3);
 }
+/* Nível "Ver" (Alterar negado): sem o trilho de mover, os dois lados dividem a largura. No estreito, continuam um embaixo do outro. */
+@media (min-width: 1101px) {
+  .va-lados--so-ver {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
 /*
  * O meio: um trilho fino com dois botões redondos, mover para o destino e mover para a origem.
  * Sem marcados, ficam discretos; com marcados, o botão acende e mostra quantos são. A turma para onde
@@ -752,6 +758,10 @@ li[draggable='true'] .va-cartao:active {
 .va-linha-marca {
   flex-shrink: 0;
   margin-top: 30px;
+}
+/* Nível "Ver": sem a coluna da caixa de marcar (e do cadeado), só a foto e os dados. */
+.va-linha-topo--so-ver {
+  grid-template-columns: var(--va-foto-w) minmax(0, 1fr);
 }
 .va-linha-retrato {
   position: relative;

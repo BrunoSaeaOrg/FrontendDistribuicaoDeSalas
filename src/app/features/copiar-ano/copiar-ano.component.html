@@ -28,7 +28,7 @@
       <div class="ca-acao">
         @if (uiMode.readOnlyMode()) {
           <span class="ca-dica">Só quem pode editar consegue copiar ou criar salas.</span>
-        } @else {
+        } @else if (podeEditar()) {
           <app-button variant="secondary" [disabled]="copiando()" (clicked)="novaSalaAberta.set(true)">
             <span class="material-icons" aria-hidden="true">add</span> Nova sala
           </app-button>
@@ -100,12 +100,15 @@
               @for (linha of grupo.linhas; track linha.chave) {
                 <tr class="ca-sala" [class.ca-sala--marcada]="selecionadas().has(linha.chave)">
                   <td class="ca-col-marca">
-                    <saea-checkbox
-                      [ariaLabel]="'Marcar ' + linha.nome"
-                      [checked]="selecionadas().has(linha.chave)"
-                      [disabled]="uiMode.readOnlyMode() || copiando()"
-                      (checkedChange)="marcar(linha.chave, $event)"
-                    />
+                    <!-- No nível "Ver" a caixa some (nada se copia); no modo de leitura antigo, fica desabilitada. -->
+                    @if (podeEditar()) {
+                      <saea-checkbox
+                        [ariaLabel]="'Marcar ' + linha.nome"
+                        [checked]="selecionadas().has(linha.chave)"
+                        [disabled]="somenteLeitura() || copiando()"
+                        (checkedChange)="marcar(linha.chave, $event)"
+                      />
+                    }
                   </td>
                   <td class="ca-cel-suave">{{ linha.unidade }}</td>
                   <td class="ca-cel-suave">{{ linha.andar }}</td>

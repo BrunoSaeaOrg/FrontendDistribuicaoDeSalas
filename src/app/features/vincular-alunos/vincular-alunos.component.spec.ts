@@ -7,6 +7,7 @@ import { Sala, TurmaLivre, TurmaVinculada, Turnos, Unidade } from '../../core/mo
 import { ApiAlunoEnturmacaoDto, ApiEnturmacaoResultadoDto, ApiTurmaEnturmacaoDto } from '../../core/models/ocupacao-api.model';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
 import { AlunosEnturmacaoService } from '../../core/services/alunos-enturmacao.service';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { SalasService } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
 import { SEM_TURMA_ANTERIOR, VincularAlunosComponent } from './vincular-alunos.component';
@@ -126,6 +127,8 @@ describe('VincularAlunosComponent (lado a lado)', () => {
   let respostaDoRm: (m: { ra: string; codTurma: string }) => ApiEnturmacaoResultadoDto;
   const anoLetivo = signal('2026');
   const anoCarregado = signal<string | null>('2026');
+  /** O nível da tela de Permissões: false = "Ver" (Alterar negado). */
+  const podeEditar = signal(true);
 
   function montar(
     resposta: () => Observable<ApiAlunoEnturmacaoDto[]> = () => of(ALUNOS),
@@ -133,6 +136,7 @@ describe('VincularAlunosComponent (lado a lado)', () => {
   ): void {
     // A unidade lembrada de um teste não pré-carrega no outro.
     localStorage.clear();
+    podeEditar.set(true);
     anoLetivo.set('2026');
     anoCarregado.set('2026');
     getAlunos = vi.fn(resposta);
@@ -172,6 +176,7 @@ describe('VincularAlunosComponent (lado a lado)', () => {
           },
         },
         { provide: AuthService, useValue: { currentUser: signal({ username: 'fulano' }) } },
+        { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } },
         {
           provide: SalasService,
           useValue: {
@@ -437,6 +442,34 @@ describe('VincularAlunosComponent (lado a lado)', () => {
     tela.buscar('destino', 'ana');
     fixture.detectChanges();
     expect(contagem()).toEqual(['2 alunos', '1 de 2 alunos']);
+  });
+
+  it('nível "Ver" da tela de Permissões: somem o trilho e o "Mover para outra turma", nada se arrasta e nada grava', () => {
+    montar();
+    abrir();
+    const el = fixture.nativeElement as HTMLElement;
+    fixture.detectChanges();
+    expect(el.querySelector('.va-meio')).not.toBeNull();
+    expect(el.querySelector('[draggable="true"]')).not.toBeNull();
+    expect(el.querySelector('.va-marcar-todos')).not.toBeNull();
+    expect(el.querySelector('.va-linha saea-checkbox')).not.toBeNull();
+
+    podeEditar.set(false);
+    tela.alternarAluno('origem', '9');
+    tela.definirMarcado('destino', tela.destino()!.alunos[0].id, true);
+    fixture.detectChanges();
+    expect(el.querySelector('.va-meio')).toBeNull();
+    expect(el.querySelector('.va-lados--so-ver')).not.toBeNull();
+    expect(el.querySelector('.va-mover-para')).toBeNull();
+    expect(el.querySelector('[draggable="true"]')).toBeNull();
+    // Sem caixas de marcar (nem "Marcar todos", nem a de cada aluno) e sem a coluna delas.
+    expect(el.querySelector('.va-marcar-todos')).toBeNull();
+    expect(el.querySelector('.va-linha saea-checkbox')).toBeNull();
+    expect(el.querySelector('.va-linha-topo--so-ver')).not.toBeNull();
+
+    tela.moverMarcados('origem');
+    expect(salvarNoRm).not.toHaveBeenCalled();
+    expect(nomes('origem')).toContain('Ivo');
   });
 
   it('mover grava na hora: os marcados entram na turma e ficam como gravados no RM', () => {

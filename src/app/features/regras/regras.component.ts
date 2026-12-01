@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { REGRAS_PADRAO, RegrasOcupacao } from '../../core/models';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { DestinoDasRegras, listaDeNomes, obsDosPadroes, RegrasService } from '../../core/services/regras.service';
 import { SalasService } from '../../core/services/salas.service';
 import { UiModeService } from '../../core/services/ui-mode.service';
@@ -35,6 +36,12 @@ export class RegrasComponent {
   readonly salasService = inject(SalasService);
   readonly uiMode = inject(UiModeService);
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /** Nível "Ver" da tela de Permissões (Alterar negado): os botões somem e os campos ficam só para ler. */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('regras'));
+  /** Edita quem está no modo de edição e não tem o Alterar negado nesta tela. */
+  protected readonly editavel = computed(() => this.uiMode.editorMode() && this.podeEditar());
 
   /** As unidades marcadas: o id de cada uma é o CODFILIAL, onde as regras são gravadas. */
   readonly filiais = signal<string[]>([]);
@@ -42,7 +49,7 @@ export class RegrasComponent {
   /** A Unidade é obrigatória: sem nenhuma marcada, os campos e os botões ficam desativados. */
   readonly temUnidade = computed(() => this.filiais().length > 0);
   /** Campos do formulário desativados: sem unidade marcada ou para quem é só leitura. */
-  readonly camposDesativados = computed(() => !this.temUnidade() || this.uiMode.readOnlyMode());
+  readonly camposDesativados = computed(() => !this.temUnidade() || !this.editavel());
 
   /** O formulário mostra as regras da primeira unidade marcada (marcar outras não o recarrega). */
   private readonly filialDoFormulario = computed(() => Number(this.filiais()[0] ?? 0));
@@ -103,6 +110,7 @@ export class RegrasComponent {
   }
 
   salvar(): void {
+    if (!this.editavel()) return;
     this.regrasService.salvar(this.destinos());
   }
 
@@ -117,7 +125,7 @@ export class RegrasComponent {
    */
   async restaurarPadroes(): Promise<void> {
     const destinos = this.destinos();
-    if (destinos.length === 0) return;
+    if (destinos.length === 0 || !this.editavel()) return;
     const { areaPorAluno, pctMaximoUtilizacao } = REGRAS_PADRAO;
     const unidades = destinos.length === 1 ? `A regra de ${destinos[0].nome}` : `As regras de ${listaDeNomes(destinos.map((d) => d.nome))}`;
     const ok = await this.confirmDialog.confirm({

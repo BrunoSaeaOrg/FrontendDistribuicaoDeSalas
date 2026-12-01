@@ -4,6 +4,7 @@ import { of } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ApiSalaDoAnoDto, ApiSolicitacaoDto, ApiStatusSolicitacao } from '../../core/models/ocupacao-api.model';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { RegrasService } from '../../core/services/regras.service';
 import { SolicitacoesComponent } from './solicitacoes.component';
 
@@ -46,8 +47,11 @@ const PEDIDOS = [pedido(1, 2, '17', 'P'), pedido(2, 2, '17', 'A'), pedido(3, 13,
 
 describe('SolicitacoesComponent: fila por unidade', () => {
   let fixture: ComponentFixture<SolicitacoesComponent>;
+  /** O nível da tela de Permissões: false = "Ver" (Alterar negado). */
+  const podeEditar = signal(true);
 
   beforeEach(async () => {
+    podeEditar.set(true);
     TestBed.configureTestingModule({
       imports: [SolicitacoesComponent],
       providers: [
@@ -63,6 +67,7 @@ describe('SolicitacoesComponent: fila por unidade', () => {
           },
         },
         { provide: AuthService, useValue: { currentUser: signal({ username: 'bruno' }) } },
+        { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } },
         { provide: RegrasService, useValue: { regrasDaFilial: () => ({ areaPorAluno: 1.5, pctMaximoUtilizacao: 90, permitirExcesso: false }), carregarFiliais: () => {} } },
       ],
     });
@@ -115,6 +120,18 @@ describe('SolicitacoesComponent: fila por unidade', () => {
     expect(fila()).toEqual([]);
     expect(tela().filaVazia()).toBe('Nenhuma solicitação da CASJ 3');
     expect(el().textContent).toContain('Nenhuma solicitação da CASJ 3');
+  });
+
+  it('nível "Ver" da tela de Permissões: o formulário de nova solicitação some e fica só a fila', () => {
+    expect(el().textContent).toContain('Nova solicitação');
+
+    podeEditar.set(false);
+    fixture.detectChanges();
+
+    expect(el().textContent).not.toContain('Nova solicitação');
+    expect(el().textContent).not.toContain('Enviar solicitação');
+    expect(el().querySelector('.sol-grid--so-fila')).not.toBeNull();
+    expect(fila().length).toBe(4);
   });
 
   it('no formulário, as salas de várias unidades levam o nome da unidade; numa unidade só, não', () => {

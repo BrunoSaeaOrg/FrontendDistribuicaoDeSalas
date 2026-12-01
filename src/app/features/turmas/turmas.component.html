@@ -52,7 +52,7 @@
                 <!-- Turno indisponível no ano: a célula em cinza, o selo e o motivo (no seletor, no lugar do texto). -->
                 <td class="turmas-cell-turno" [class.turmas-cell-turno--indisponivel]="!!cell.motivoIndisponivel">
                   <div class="turmas-turno">
-                    @let comSeletor = uiMode.editorMode() && !cell.vinculando && !cell.gravandoMotivo;
+                    @let comSeletor = editavel() && !cell.vinculando && !cell.gravandoMotivo;
                     @if (comSeletor || cell.turmas.length > 0 || cell.motivoIndisponivel) {
                       <!-- O total do turno e os avisos ficam ao lado do campo (ou das fichas), não abaixo. -->
                       <div class="turmas-linha">
@@ -103,7 +103,7 @@
                       </div>
                     }
 
-                    @if (uiMode.editorMode()) {
+                    @if (editavel()) {
                       @if (cell.vinculando; as gravacao) {
                         <span class="turmas-gravando-lote">
                           <saea-spinner class="turmas-gravando" [size]="18" label="Gravando no RM" />
@@ -211,7 +211,7 @@
         <span class="turmas-chip">
           <saea-truncate class="turmas-chip-nome" maxWidth="100%" [label]="chip.titulo">{{ chip.nome }}</saea-truncate>
           <span class="turmas-chip-alunos" [saeaTooltip]="qtdAlunos(chip.turma.alunos)">{{ chip.turma.alunos }}</span>
-          @if (uiMode.editorMode()) {
+          @if (editavel()) {
             @if (cell.liberando === chip.turma.codTurma) {
               <saea-spinner class="turmas-gravando" [size]="14" label="Gravando no RM" />
             } @else {

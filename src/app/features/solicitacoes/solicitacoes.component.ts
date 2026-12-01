@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { RegrasService } from '../../core/services/regras.service';
 import { SalasService } from '../../core/services/salas.service';
 import { SolicitacoesService } from '../../core/services/solicitacoes.service';
@@ -46,6 +47,12 @@ export class SolicitacoesComponent {
   private readonly regrasService = inject(RegrasService);
   private readonly solicitacoesService = inject(SolicitacoesService);
   readonly uiMode = inject(UiModeService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /** Nível "Ver" da tela de Permissões (Alterar negado): o formulário some e fica só a fila. */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('solicitacoes'));
+  /** Pede carteiras quem está no modo de edição e não tem o Alterar negado nesta tela. */
+  protected readonly editavel = computed(() => this.uiMode.editorMode() && this.podeEditar());
 
   readonly enviando = this.solicitacoesService.enviando;
   /** As solicitações só carregam depois das salas (precisam das unidades): o véu cobre as duas cargas. */
@@ -214,7 +221,7 @@ export class SolicitacoesComponent {
 
   submit(): void {
     const sala = this.salaAtual();
-    if (!sala) return;
+    if (!sala || !this.editavel()) return;
     this.solicitacoesService.criar(sala, Number(this.quantidade()) || 0, this.justificativa());
     this.quantidade.set(1);
     this.justificativa.set('');

@@ -57,7 +57,7 @@
           [placeholder]="regrasService.regras().permitirExcesso ? 'Por que as salas podem passar do limite?' : 'Motivo da alteração (opcional)'"
           [error]="regrasService.faltaObs() && !camposDesativados() ? 'Obrigatória quando é permitido exceder o limite.' : ''"
         />
-        @if (uiMode.editorMode()) {
+        @if (editavel()) {
           <div class="regras-actions">
             <app-button [disabled]="!podeSalvar()" (clicked)="salvar()">
               {{ regrasService.salvando() && !restaurando() ? 'Salvando...' : 'Salvar regras' }}

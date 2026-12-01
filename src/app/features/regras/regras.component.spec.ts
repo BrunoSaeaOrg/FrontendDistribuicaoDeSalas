@@ -3,6 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { REGRAS_PADRAO, RegrasOcupacao, Unidade } from '../../core/models';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { obsDosPadroes, RegrasService } from '../../core/services/regras.service';
 import { SalasService } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -22,6 +23,8 @@ describe('RegrasComponent: a Unidade é obrigatória', () => {
   let confirmar: ReturnType<typeof vi.fn>;
   let salvando: WritableSignal<boolean>;
   const editor = signal(true);
+  /** O nível da tela de Permissões: false = "Ver" (Alterar negado). */
+  const podeEditar = signal(true);
   const el = () => fixture.nativeElement as HTMLElement;
   const tela = () => fixture.componentInstance;
   /** O <input> nativo de cada app-input, pelo começo do rótulo. */
@@ -44,6 +47,7 @@ describe('RegrasComponent: a Unidade é obrigatória', () => {
   beforeEach(async () => {
     carregar = vi.fn();
     editor.set(true);
+    podeEditar.set(true);
     // Sem "Permitir exceder": a observação não é obrigatória e o Salvar depende só da unidade.
     const regras = signal<RegrasOcupacao>({ ...REGRAS_PADRAO, permitirExcesso: false });
     const obs = signal('');
@@ -72,6 +76,7 @@ describe('RegrasComponent: a Unidade é obrigatória', () => {
           useValue: { unidades: signal(UNIDADES), salasDaUnidade: () => [], trocandoAno: signal(false) },
         },
         { provide: UiModeService, useValue: { editorMode: editor, readOnlyMode: computed(() => !editor()) } },
+        { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } },
         { provide: ToastService, useValue: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), danger: vi.fn() } },
         { provide: ConfirmDialogService, useValue: { confirm: confirmar } },
       ],
@@ -123,6 +128,21 @@ describe('RegrasComponent: a Unidade é obrigatória', () => {
     expect(el().querySelector('.regras-actions')).toBeNull();
   });
 
+  it('nível "Ver" da tela de Permissões: os botões somem, os campos ficam desativados e nada grava', async () => {
+    podeEditar.set(false);
+    tela().filiais.set(['2']);
+    await atualizar();
+
+    expect(carregar).toHaveBeenCalledWith(2);
+    expect(camposDesativados()).toEqual([true, true, true]);
+    expect(switchDesativado()).toBe(true);
+    expect(el().querySelector('.regras-actions')).toBeNull();
+
+    await tela().restaurarPadroes();
+    expect(confirmar).not.toHaveBeenCalled();
+    expect(restaurarPadroes).not.toHaveBeenCalled();
+  });
+
   it('"Restaurar padrões" confirma em quais unidades e com que valores, e grava em todas as marcadas', async () => {
     tela().filiais.set(['2', '13']);
     await atualizar();
@@ -170,6 +190,7 @@ describe('RegrasComponent com o RegrasService de verdade: restaurar com todas as
         provideHttpClientTesting(),
         { provide: SalasService, useValue: { unidades: signal(UNIDADES), salasDaUnidade: () => [], trocandoAno: signal(false) } },
         { provide: ConfirmDialogService, useValue: { confirm: async () => true } },
+        { provide: MinhasPermissoesService, useValue: { podeEditar: () => true } },
         { provide: ToastService, useValue: { info: vi.fn(), success: vi.fn(), warning: vi.fn(), danger: vi.fn() } },
       ],
     });

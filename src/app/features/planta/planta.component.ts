@@ -3,6 +3,7 @@ import { ChangeDetectionStrategy, Component, computed, effect, ElementRef, injec
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
 import { SaeaTooltipDirective } from '@sistemas-saea/saea-design-system';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { RegrasService } from '../../core/services/regras.service';
 import { SalasService } from '../../core/services/salas.service';
 import { UiModeService } from '../../core/services/ui-mode.service';
@@ -73,6 +74,15 @@ export class PlantaComponent {
   private readonly regrasService = inject(RegrasService);
   private readonly route = inject(ActivatedRoute);
   readonly uiMode = inject(UiModeService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /**
+   * Nível "Ver" da tela de Permissões (Alterar negado): somem o "Transferir carteiras", o arrastar das
+   * carteiras e a dica de arrastar; a planta e as outras salas continuam à vista.
+   */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('planta'));
+  /** Transfere carteiras quem está no modo de edição e não tem o Alterar negado nesta tela. */
+  protected readonly editavel = computed(() => this.uiMode.editorMode() && this.podeEditar());
 
   /** Carteira vaga sendo arrastada no momento (null quando não há arraste em curso). */
   readonly arrastando = signal(false);
@@ -470,7 +480,7 @@ export class PlantaComponent {
     return Math.max(0, this.capacidade() - this.salasService.alunosNoTurno(sala, this.turno()));
   });
 
-  readonly podeTransferir = computed(() => this.uiMode.editorMode() && this.vagasNaSalaAtual() > 0);
+  readonly podeTransferir = computed(() => this.editavel() && this.vagasNaSalaAtual() > 0);
 
   // ---------- modal "Transferir carteiras" (wizard mobile em 2 passos) ----------
   readonly transferOpen = signal(false);
@@ -582,12 +592,13 @@ export class PlantaComponent {
     const pedido = this.pedidoJustificativa();
     const origem = pedido ? this.salasService.sala(pedido.origemId) : undefined;
     const destino = pedido ? this.salasService.sala(pedido.destinoId) : undefined;
-    if (!origem || !destino || !this.justificativaOk()) return;
+    if (!origem || !destino || !this.justificativaOk() || !this.editavel()) return;
     // Deu certo ou não, fecha no fim: o aviso diz o que houve, e repetir poderia mover duas vezes.
     this.salasService.transferirCarteira(origem, destino, 1, this.justificativa(), () => this.pedidoJustificativa.set(null));
   }
 
   abrirTransferModal(): void {
+    if (!this.editavel()) return;
     this.justificativa.set('');
     this.transferStep.set(1);
     // Começa pela primeira sala que ainda pode receber carteira.
@@ -639,7 +650,7 @@ export class PlantaComponent {
   transferConfirmar(): void {
     const origem = this.sala();
     const destino = this.transferDestino();
-    if (!origem || !destino) return;
+    if (!origem || !destino || !this.editavel()) return;
     const justificativa = this.transferPrecisaJustificativa() ? this.justificativa() : '';
     // O botão fica em "Transferindo..." até gravar e reler as salas; só então mostra o "Concluído".
     this.salasService.transferirCarteira(origem, destino, this.transferQuantidade(), justificativa, (ok) => {
@@ -671,7 +682,7 @@ export class PlantaComponent {
   }
 
   onDeskDragStart(desk: DeskSlot, event: DragEvent): void {
-    if (desk.kind !== 'vaga' || !this.uiMode.editorMode() || this.transferindo()) {
+    if (desk.kind !== 'vaga' || !this.editavel() || this.transferindo()) {
       event.preventDefault();
       return;
     }
@@ -705,7 +716,7 @@ export class PlantaComponent {
     const destino = this.salasService.sala(destinoId);
     this.arrastando.set(false);
     this.dropAlvoId.set(null);
-    if (!origem || !destino || this.transferindo()) return;
+    if (!origem || !destino || this.transferindo() || !this.editavel()) return;
     // Passa do limite e a filial permite exceder: só transfere depois da justificativa.
     if (this.salasService.precisaJustificativa(destino, 1)) {
       this.justificativa.set('');

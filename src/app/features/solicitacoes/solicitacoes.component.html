@@ -3,7 +3,7 @@
     <app-alert tone="primary">Somente coordenadores podem solicitar novas carteiras. Fale com a coordenação da unidade.</app-alert>
   }
 
-  <div class="sol-grid" [class.sol-grid--so-fila]="!uiMode.editorMode()">
+  <div class="sol-grid" [class.sol-grid--so-fila]="!editavel()">
     <!-- Esquerda: os filtros e, embaixo, o formulário. A fila começa na mesma altura dos filtros. -->
     <div class="sol-lado">
       <!-- A unidade vale para o formulário (as salas) e para a fila. -->
@@ -19,7 +19,7 @@
         />
       </div>
 
-      @if (uiMode.editorMode()) {
+      @if (editavel()) {
         <app-card class="saea-card-fill" title="Nova solicitação" subtitle="Peça a inclusão de novas carteiras em uma sala">
           <div class="sol-form">
             <app-select label="Sala" [ngModel]="salaSelecionadaId()" (ngModelChange)="salaId.set($event)" [options]="salaOptions()" />

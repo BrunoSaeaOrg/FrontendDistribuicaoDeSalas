@@ -10,6 +10,7 @@ import {
   SaeaTooltipDirective,
   SaeaTruncateComponent,
 } from '@sistemas-saea/saea-design-system';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { motivoDaFalha, SalasService } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
 import { UiModeService } from '../../core/services/ui-mode.service';
@@ -205,6 +206,15 @@ export class TurmasComponent {
   private readonly confirmDialog = inject(ConfirmDialogService);
   private readonly toast = inject(ToastService);
   readonly uiMode = inject(UiModeService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /**
+   * Nível "Ver" da tela de Permissões (Alterar negado): somem o seletor de turmas, o Liberar das fichas
+   * e o "Marcar indisponível"; a tabela continua mostrando as turmas e os motivos.
+   */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('turmas'));
+  /** Vincula, libera e marca indisponível quem está no modo de edição e não tem o Alterar negado. */
+  protected readonly editavel = computed(() => this.uiMode.editorMode() && this.podeEditar());
 
   /** Unidades marcadas (cada uma é uma filial do RM, ex.: "CASJ 1"); nenhuma = todas. */
   readonly unidades = signal<string[]>([]);
@@ -441,7 +451,7 @@ export class TurmasComponent {
 
   async liberar(row: TurmaRow, cell: TurmaCell, turma: TurmaVinculada): Promise<void> {
     const sala = this.salasService.sala(row.id);
-    if (!sala) return;
+    if (!sala || !this.editavel()) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Liberar turma da sala?',
       description: `${turma.nomeProprio} deixará de ocupar ${row.nome} no turno da ${NOME_TURNO[cell.turno]}.`,
@@ -458,7 +468,7 @@ export class TurmasComponent {
   async confirmar(row: TurmaRow, cell: TurmaCell): Promise<void> {
     const sala = this.salasService.sala(row.id);
     const escolhidas = cell.selecionadas;
-    if (!sala || escolhidas.length === 0) return;
+    if (!sala || escolhidas.length === 0 || !this.editavel()) return;
 
     const movidas = escolhidas.filter((t) => t.salaAtual);
     if (movidas.length > 0) {
@@ -507,6 +517,7 @@ export class TurmasComponent {
 
   /** Uma ação do fim do seletor do turno. */
   aoEscolherAcao(row: TurmaRow, cell: TurmaCell, acao: string): void {
+    if (!this.editavel()) return;
     if (acao === 'disponivel') void this.confirmarDisponivel(row, cell);
     else this.abrirMotivo(row, cell);
   }
@@ -514,7 +525,7 @@ export class TurmasComponent {
   /** Abre o diálogo do turno: com o motivo de agora, se ele já está indisponível. */
   abrirMotivo(row: TurmaRow, cell: TurmaCell): void {
     const sala = this.salasService.sala(row.id);
-    if (!sala) return;
+    if (!sala || !this.editavel()) return;
     this.alvoDoMotivo.set({
       salaId: row.id,
       sala: row.nome,
@@ -559,7 +570,7 @@ export class TurmasComponent {
 
   private gravarMotivo(salaId: string, turno: Turno, motivo: string, peloDialogo: boolean): void {
     const sala = this.salasService.sala(salaId);
-    if (!sala || this.gravandoMotivo()) return;
+    if (!sala || this.gravandoMotivo() || !this.editavel()) return;
     this.gravandoMotivo.set(`${salaId}|${turno}`);
     this.salasService.definirIndisponibilidade(sala, turno, motivo).subscribe({
       next: (gravado) => {

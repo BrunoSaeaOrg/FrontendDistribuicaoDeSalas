@@ -56,7 +56,7 @@
           [disabled]="!temAlunos()"
         />
       </div>
-      @if (temAlunos()) {
+      @if (temAlunos() && podeEditar()) {
         <div class="en-acao">
           <span class="en-dica" aria-live="polite">{{ resumoDaSelecao() }}</span>
           @if (alunosMarcados().length > 0) {
@@ -97,6 +97,7 @@
           <thead>
             <tr>
               <th class="en-col-marca">
+                @if (podeEditar()) {
                 <saea-checkbox
                   ariaLabel="Marcar todos os pendentes exibidos"
                   [checked]="todosVisiveisMarcados()"
@@ -104,6 +105,7 @@
                   [disabled]="visiveisPendentes().length === 0"
                   (checkedChange)="alternarVisiveis($event)"
                 />
+                }
               </th>
               <th>Aluno</th>
               <th>Série</th>
@@ -116,7 +118,7 @@
               <tr [class.en-linha--marcada]="marcado(a.id)">
                 <!-- Só o pendente pode ser enturmado: os outros ficam sem caixa. -->
                 <td class="en-col-marca">
-                  @if (a.situacao === 'pendente') {
+                  @if (a.situacao === 'pendente' && podeEditar()) {
                     <saea-checkbox [ariaLabel]="'Marcar ' + a.nome" [checked]="marcado(a.id)" (checkedChange)="definirMarcado(a.id, $event)" />
                   }
                 </td>
@@ -132,7 +134,7 @@
                 <td class="en-cel-suave">{{ a.serie }}</td>
                 <!-- Pendente e inconsistente trocam de turma aqui (turmas da mesma série; grava na hora). O enturmado fica travado. -->
                 <td class="en-col-turma">
-                  @if (podeTrocarDeTurma(a)) {
+                  @if (podeTrocarDeTurma(a) && podeEditar()) {
                     <saea-select
                       class="en-trocar-turma"
                       [ariaLabel]="'Turma de ' + a.nome"

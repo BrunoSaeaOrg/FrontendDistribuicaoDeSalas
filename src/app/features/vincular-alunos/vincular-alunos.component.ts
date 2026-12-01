@@ -13,6 +13,7 @@ import {
   SelecaoDaTela,
   TipoDeAluno,
 } from '../../core/services/alunos-enturmacao.service';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { mesmoCodigo, SalasService, serieDaTurma } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
@@ -186,6 +187,13 @@ export class VincularAlunosComponent {
   private readonly toast = inject(ToastService);
   private readonly salasService = inject(SalasService);
   private readonly alunosService = inject(AlunosEnturmacaoService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /**
+   * Nível "Ver" da tela de Permissões (Alterar negado): somem o trilho de mover e o "Mover para outra
+   * turma", e nada se arrasta. As turmas e os alunos continuam à vista.
+   */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('vincular-alunos'));
 
   readonly qtdAlunos = qtdAlunos;
   readonly SEM_TURMA = SEM_TURMA;
@@ -643,7 +651,9 @@ export class VincularAlunosComponent {
    * Dá para mover (e gravar na hora): nenhuma gravação em curso e os movimentos já gravados foram
    * lidos (sem eles, a turma de onde cada aluno sai pode estar errada).
    */
-  readonly podeMover = computed(() => this.salvando() === 0 && this.estadoPendentes()?.estado === 'pronto');
+  readonly podeMover = computed(
+    () => this.podeEditar() && this.salvando() === 0 && this.estadoPendentes()?.estado === 'pronto',
+  );
 
   /**
    * As outras turmas da série, para onde os marcados do destino podem ir, com quantos alunos têm. Só
@@ -1284,7 +1294,7 @@ export class VincularAlunosComponent {
    */
   private gravar(chegando: readonly Chegada[], para: string): void {
     const filial = this.codFilial();
-    if (filial === null) return;
+    if (filial === null || !this.podeEditar()) return;
     const chave = this.chaveMovimentos();
     const ras = chegando.map(({ aluno }) => aluno.id);
     // Gravado, vale o pendente do RM; não gravado, volta a turma de antes. Nos dois casos, sai daqui.

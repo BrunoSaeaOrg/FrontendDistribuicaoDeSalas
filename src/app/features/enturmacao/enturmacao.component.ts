@@ -16,6 +16,7 @@ import {
   ApiTurmaEnturmacaoDto,
 } from '../../core/models/ocupacao-api.model';
 import { AlunosEnturmacaoService } from '../../core/services/alunos-enturmacao.service';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
 import { mesmoCodigo, motivoDaFalha, SalasService, serieDaTurma } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -116,6 +117,13 @@ export class EnturmacaoComponent {
   private readonly alunosService = inject(AlunosEnturmacaoService);
   private readonly toast = inject(ToastService);
   private readonly confirmDialog = inject(ConfirmDialogService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /**
+   * Nível "Ver" da tela de Permissões (Alterar negado): somem a barra de enturmar, as caixas de marcar e a
+   * troca de turma. A lista, os filtros e as situações continuam à vista.
+   */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('enturmacao'));
 
   readonly anoLetivo = this.salasService.anoLetivo;
   /** O ano escolhido ainda não chegou: as unidades seriam as do ano anterior. */
@@ -482,7 +490,7 @@ export class EnturmacaoComponent {
    */
   trocarTurma(aluno: AlunoParaImportar, codTurma: string | null): void {
     const filial = this.codFilial();
-    if (!codTurma || codTurma === aluno.codTurma || filial === null || !podeTrocarDeTurma(aluno)) return;
+    if (!codTurma || codTurma === aluno.codTurma || filial === null || !podeTrocarDeTurma(aluno) || !this.podeEditar()) return;
     if (this.importando() || this.trocando().has(aluno.id)) return;
     const ano = this.anoLetivo();
     const nomeTurma = this.nomeDaTurma(codTurma);
@@ -551,6 +559,7 @@ export class EnturmacaoComponent {
     const usuario = this.auth.currentUser()?.username;
     // Com uma troca de turma gravando, a FV poderia pegar o registro de antes.
     if (marcados.length === 0 || filial === null || !usuario || this.importando() || this.trocando().size > 0) return;
+    if (!this.podeEditar()) return;
     const turmas = new Set(marcados.map((a) => a.codTurma)).size;
     const confirmou = await this.confirmDialog.confirm({
       title: `Enturmar ${qtd(marcados.length, 'aluno', 'alunos')} na matrícula?`,

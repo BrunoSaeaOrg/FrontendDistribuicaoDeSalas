@@ -11,6 +11,9 @@
     />
 
     <main class="saea-main saea-main--mobile">
+      @if (somenteLeitura()) {
+        <app-alert class="aviso-somente-leitura" tone="info">Você pode ver esta tela, mas não alterar.</app-alert>
+      }
       <router-outlet />
     </main>
   </div>
@@ -33,6 +36,9 @@
 
       <div class="saea-conteudo">
         <main class="saea-main">
+          @if (somenteLeitura()) {
+            <app-alert class="aviso-somente-leitura" tone="info">Você pode ver esta tela, mas não alterar.</app-alert>
+          }
           <router-outlet />
         </main>
         <app-footer />
@@ -61,6 +67,9 @@
           <app-breadcrumb [items]="breadcrumbItems()" />
         </div> -->
 
+        @if (somenteLeitura()) {
+          <app-alert class="aviso-somente-leitura" tone="info">Você pode ver esta tela, mas não alterar.</app-alert>
+        }
         <router-outlet />
       </main>
     </div>

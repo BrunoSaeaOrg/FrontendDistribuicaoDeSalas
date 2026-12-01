@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
 import { ApiCopiaAnoPlanoDto, ApiCopiaSalaDto } from '../../core/models/ocupacao-api.model';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
 import { SalasService } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
@@ -31,6 +32,8 @@ const plano = (salas: ApiCopiaSalaDto[]): ApiCopiaAnoPlanoDto => ({ salas });
 describe('CopiarAnoComponent (Sala por Ano Letivo)', () => {
   const anoLetivo = signal('2026');
   const somenteLeitura = signal(false);
+  /** O nível da tela de Permissões: false = "Ver" (Alterar negado). */
+  const podeEditar = signal(true);
   let api: {
     getPlanoCopiaAno: ReturnType<typeof vi.fn>;
     copiarSalasDoAno: ReturnType<typeof vi.fn>;
@@ -67,6 +70,7 @@ describe('CopiarAnoComponent (Sala por Ano Letivo)', () => {
   beforeEach(() => {
     anoLetivo.set('2026');
     somenteLeitura.set(false);
+    podeEditar.set(true);
     api = {
       getPlanoCopiaAno: vi.fn(),
       copiarSalasDoAno: vi.fn((_usuario: string, _origem: string, _destino: string, ids: string[]) =>
@@ -92,6 +96,7 @@ describe('CopiarAnoComponent (Sala por Ano Letivo)', () => {
         },
         { provide: AuthService, useValue: { currentUser: signal({ username: 'bruno' }) } },
         { provide: UiModeService, useValue: { readOnlyMode: somenteLeitura } },
+        { provide: MinhasPermissoesService, useValue: { podeEditar: () => podeEditar() } },
         { provide: ToastService, useValue: toast },
       ],
     });
@@ -398,6 +403,23 @@ describe('CopiarAnoComponent (Sala por Ano Letivo)', () => {
     await atualizar(fixture);
     expect(campo()).not.toBeNull();
     expect(campo()!.disabled).toBe(true);
+  });
+
+  it('nível "Ver" da tela de Permissões: somem o "Nova sala" e o Copiar, as salas não se marcam e nada grava', async () => {
+    podeEditar.set(false);
+    const fixture = await criar(plano([sala(1)]));
+    const tela = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(tela.temSalas()).toBe(true);
+    expect(el.querySelector('.ca-acao app-button')).toBeNull();
+    expect(el.querySelector('saea-checkbox')).toBeNull();
+    expect(tela.selecionaveis()).toEqual([]);
+    tela.marcar(chave(1), true);
+    tela.abrirCopia();
+    expect(tela.dialogoCopiar()).toBe(false);
+    await tela.copiar();
+    expect(api.copiarSalasDoAno).not.toHaveBeenCalled();
   });
 
   it('quem é só leitura vê as salas, mas não marca nem copia', async () => {

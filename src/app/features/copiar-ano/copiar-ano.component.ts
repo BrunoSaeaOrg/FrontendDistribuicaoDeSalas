@@ -22,6 +22,7 @@ import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.com
 import { MultiSelectComponent, MultiSelectOption } from '../../shared/ui/multi-select/multi-select.component';
 import { SelectComponent, SelectOption } from '../../shared/ui/select/select.component';
 import { NovaSalaComponent } from './nova-sala/nova-sala.component';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 
 /** Salas por chamada de OC_SAL_COPIAR_ANO_SALAS: nenhuma chamada fica longa. */
 export const SALAS_POR_LOTE = 10;
@@ -101,6 +102,15 @@ export class CopiarAnoComponent {
   private readonly salasService = inject(SalasService);
   private readonly toast = inject(ToastService);
   readonly uiMode = inject(UiModeService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /**
+   * Nível "Ver" da tela de Permissões (Alterar negado): somem o "Nova sala" e o copiar, e as salas não
+   * se marcam; a lista continua à vista. O aviso do topo diz o porquê.
+   */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('salas-por-ano'));
+  /** Só leitura: o modo de leitura ou o Alterar negado nesta tela. */
+  protected readonly somenteLeitura = computed(() => this.uiMode.readOnlyMode() || !this.podeEditar());
 
   /** O ano das salas listadas: começa no ano da tela. */
   readonly anoOrigem = linkedSignal(() => this.salasService.anoLetivo());
@@ -170,7 +180,7 @@ export class CopiarAnoComponent {
     if (!plano) return [];
     const falhas = this.falhas();
     const motivos = this.motivosDasFiliais();
-    const somenteLeitura = this.uiMode.readOnlyMode();
+    const somenteLeitura = this.somenteLeitura();
 
     // As salas, pela chave do registro (filial, bloco, prédio e sala); a mesma sala pode ter mais de um registro.
     const porChave = new Map<string, ApiCopiaSalaDto[]>();
@@ -265,7 +275,7 @@ export class CopiarAnoComponent {
     const p = this.progresso();
     return p ? `Copiando ${p.atual} de ${p.total}...` : '';
   });
-  readonly podeCopiar = computed(() => this.algumaMarcada() && !this.copiando() && !this.lendo() && !this.uiMode.readOnlyMode());
+  readonly podeCopiar = computed(() => this.algumaMarcada() && !this.copiando() && !this.lendo() && !this.somenteLeitura());
 
   escolherOrigem(ano: string): void {
     if (!this.copiando()) this.anoOrigem.set(ano);

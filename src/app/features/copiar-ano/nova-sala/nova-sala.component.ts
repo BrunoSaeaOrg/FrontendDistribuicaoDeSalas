@@ -23,6 +23,7 @@ import {
   ApiSalaPreCriadaDto,
   SalaNovaPedido,
 } from '../../../core/models/ocupacao-api.model';
+import { MinhasPermissoesService } from '../../../core/services/minhas-permissoes.service';
 import { OcupacaoApiService } from '../../../core/services/ocupacao-api.service';
 import { RegrasService } from '../../../core/services/regras.service';
 import { motivoDaFalha, SalasService } from '../../../core/services/salas.service';
@@ -121,6 +122,10 @@ export class NovaSalaComponent {
   private readonly regras = inject(RegrasService);
   private readonly salasService = inject(SalasService);
   private readonly toast = inject(ToastService);
+  private readonly minhasPermissoes = inject(MinhasPermissoesService);
+
+  /** Parte da tela Sala por Ano Letivo: com o Alterar negado nela (nível "Ver"), não cria sala. */
+  protected readonly podeEditar = computed(() => this.minhasPermissoes.podeEditar('salas-por-ano'));
 
   readonly open = model(false);
   /** O ano para onde a tela copia: vem marcado quando a unidade o tem. */
@@ -418,7 +423,7 @@ export class NovaSalaComponent {
   }
 
   async criar(): Promise<void> {
-    if (this.criando()) return;
+    if (this.criando() || !this.podeEditar()) return;
     this.mostrarErros.set(true);
     const unidade = this.unidade();
     const pre = this.preCriada();

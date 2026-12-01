@@ -13,6 +13,7 @@ import { HeaderComponent } from './layout/header/header.component';
 import { FooterComponent } from './layout/footer/footer.component';
 import { MobileNavComponent } from './layout/mobile-nav/mobile-nav.component';
 import { SidePanelComponent, SidePanelItem } from './layout/side-panel/side-panel.component';
+import { AlertComponent } from './shared/ui/alert/alert.component';
 import { BreadcrumbComponent, BreadcrumbItem } from './shared/ui/breadcrumb/breadcrumb.component';
 import { ToastStackComponent } from './shared/ui/toast/toast-stack.component';
 
@@ -45,6 +46,7 @@ const NAV_ITEMS: SidePanelItem[] = routes.flatMap((r) => {
     SidePanelComponent,
     // BreadcrumbComponent,
     ToastStackComponent,
+    AlertComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   templateUrl: './app.html',
@@ -85,6 +87,20 @@ export class App {
   readonly activeRoute = computed(() => this.currentUrl());
   readonly isAuthRoute = computed(() => this.activeRoute() === 'login');
 
+  /**
+   * A tela aberta está no nível "Ver" da tela de Permissões (Alterar negado): o topo mostra o aviso, e a
+   * própria tela esconde as ações que gravam. Só nas telas do menu (não no login, na "Sem acesso" nem em
+   * Permissões).
+   */
+  readonly somenteLeitura = computed(() => {
+    const rota = this.activeRoute().split(/[?#;]/)[0];
+    return (
+      this.minhasPermissoes.carregadas() &&
+      NAV_ITEMS.some((item) => item.route === rota) &&
+      !this.minhasPermissoes.podeEditar(rota)
+    );
+  });
+
   readonly breadcrumbItems = computed<BreadcrumbItem[]>(() => [
     { label: 'Infraestrutura' },
     { label: this.currentBreadcrumbLabel() },
@@ -100,10 +116,13 @@ export class App {
       // quem decide é o telaLiberadaGuard.
       if (!untracked(() => this.router.navigated)) return;
       const telasLiberadas = this.navItems();
+      // Permissões fica no menu do avatar, fora do NAV_ITEMS: confere à parte.
       const sair =
         rota === ROTA_SEM_ACESSO
           ? telasLiberadas.length > 0
-          : NAV_ITEMS.some((item) => item.route === rota) && !telasLiberadas.some((item) => item.route === rota);
+          : rota === ROTA_PERMISSOES
+            ? !this.minhasPermissoes.podeVerPermissoes()
+            : NAV_ITEMS.some((item) => item.route === rota) && !telasLiberadas.some((item) => item.route === rota);
       if (sair) untracked(() => this.router.navigateByUrl(primeiraTelaLiberada(this.router, this.minhasPermissoes)));
     });
   }
