@@ -1,7 +1,9 @@
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { Router, provideRouter } from '@angular/router';
 import { AuthUser } from '../../core/auth/auth.model';
 import { AuthService } from '../../core/auth/auth.service';
+import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { StatusUsuario, UsuarioService } from '../../core/services/usuario.service';
 import { UserAvatarComponent } from './user-avatar.component';
 
@@ -16,6 +18,7 @@ describe('UserAvatarComponent', () => {
     username: 'bruno.oliveira',
   });
   const logout = vi.fn();
+  const podeVerPermissoes = signal(false);
 
   let fixture: ComponentFixture<UserAvatarComponent>;
   let el: HTMLElement;
@@ -32,12 +35,15 @@ describe('UserAvatarComponent', () => {
     nome.set('BRUNO OLIVEIRA SANTOS');
     foto.set(null);
     logout.mockClear();
+    podeVerPermissoes.set(false);
 
     TestBed.configureTestingModule({
       imports: [UserAvatarComponent],
       providers: [
         { provide: UsuarioService, useValue: { status, nome, foto } },
         { provide: AuthService, useValue: { currentUser, logout } },
+        { provide: MinhasPermissoesService, useValue: { podeVerPermissoes } },
+        provideRouter([]),
       ],
     });
     fixture = TestBed.createComponent(UserAvatarComponent);
@@ -97,6 +103,21 @@ describe('UserAvatarComponent', () => {
     const itens = menu()!.querySelectorAll('[role="menuitem"]');
     expect(itens.length).toBe(1);
     expect(itens[0].textContent).toContain('Sair');
+  });
+
+  it('com Ver na tela Permissões, o menu tem "Permissões" antes do Sair e abre a tela', () => {
+    podeVerPermissoes.set(true);
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    avatar().click();
+    render();
+
+    const itens = Array.from(menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+    expect(itens.map((i) => i.textContent?.includes('Permissões') ? 'Permissões' : 'Sair')).toEqual(['Permissões', 'Sair']);
+
+    itens[0].click();
+    render();
+    expect(navegar).toHaveBeenCalledWith('/permissoes');
+    expect(menu()).toBeNull();
   });
 
   it('o menu fecha ao clicar fora e com Esc', () => {

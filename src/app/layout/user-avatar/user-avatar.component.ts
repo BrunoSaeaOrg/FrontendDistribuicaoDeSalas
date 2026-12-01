@@ -8,14 +8,17 @@ import {
   signal,
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
+import { Router } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { BreakpointService } from '../../core/services/breakpoint.service';
 import { LAYOUTS, LayoutApp, LayoutService } from '../../core/services/layout.service';
+import { MinhasPermissoesService, ROTA_PERMISSOES } from '../../core/services/minhas-permissoes.service';
 import { UsuarioService } from '../../core/services/usuario.service';
 
 /**
  * Avatar de quem está logado, com o "Sair" dentro (o mesmo jeito do portal SAEA): clicar na
- * foto abre o menu. A foto vem da FV.APP.DESKUSER; sem ela, ficam as iniciais. Vai logo
+ * foto abre o menu. A tela de Permissões fica aqui, e não no menu lateral, para quem tem Ver nela
+ * (como o saea-auth-header da lib, desde a 0.11). A foto vem da FV.APP.DESKUSER; sem ela, ficam as iniciais. Vai logo
  * depois do switch de tema, no cabeçalho do desktop e no do celular.
  */
 @Component({
@@ -57,6 +60,11 @@ import { UsuarioService } from '../../core/services/usuario.service';
           }
           <div class="saea-header-menu-divisor" role="separator"></div>
         }
+        @if (minhasPermissoes.podeVerPermissoes()) {
+          <button type="button" role="menuitem" (click)="abrirPermissoes()">
+            <mat-icon>admin_panel_settings</mat-icon> Permissões
+          </button>
+        }
         <button type="button" role="menuitem" (click)="sair()">
           <mat-icon>logout</mat-icon> Sair
         </button>
@@ -69,6 +77,8 @@ export class UserAvatarComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly authService = inject(AuthService);
   private readonly usuario = inject(UsuarioService);
+  private readonly router = inject(Router);
+  readonly minhasPermissoes = inject(MinhasPermissoesService);
   readonly breakpoint = inject(BreakpointService);
   readonly layout = inject(LayoutService);
   readonly layouts = LAYOUTS;
@@ -128,6 +138,11 @@ export class UserAvatarComponent {
   escolherLayout(layout: LayoutApp): void {
     this.menuAberto.set(false);
     this.layout.escolher(layout);
+  }
+
+  abrirPermissoes(): void {
+    this.menuAberto.set(false);
+    void this.router.navigateByUrl(`/${ROTA_PERMISSOES}`);
   }
 
   /** O logout do AuthService já leva para /login. */

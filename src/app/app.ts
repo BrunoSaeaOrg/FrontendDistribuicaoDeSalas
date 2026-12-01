@@ -6,7 +6,7 @@ import { SaeaScreenMeta } from '@sistemas-saea/saea-design-system/permissions';
 import { routes } from './app.routes';
 import { ROTA_SEM_ACESSO, primeiraTelaLiberada } from './core/auth/tela-liberada.guard';
 import { BreakpointService } from './core/services/breakpoint.service';
-import { MinhasPermissoesService } from './core/services/minhas-permissoes.service';
+import { MinhasPermissoesService, ROTA_PERMISSOES } from './core/services/minhas-permissoes.service';
 import { LayoutService } from './core/services/layout.service';
 import { UsuarioService } from './core/services/usuario.service';
 import { HeaderComponent } from './layout/header/header.component';
@@ -18,12 +18,12 @@ import { ToastStackComponent } from './shared/ui/toast/toast-stack.component';
 
 /**
  * O menu sai das rotas com `data.saeaMenu` (app.routes.ts), as mesmas que a tela de Permissões lista,
- * na mesma ordem; a de Permissões (da biblioteca) fica por último. As telas em construção somem junto
+ * na mesma ordem. A de Permissões (da biblioteca) não entra: ela fica no menu do avatar (UserAvatarComponent). As telas em construção somem junto
  * com a rota, pelo environment.
  */
 const NAV_ITEMS: SidePanelItem[] = routes.flatMap((r) => {
   const menu = r.data?.['saeaMenu'] as SaeaScreenMeta | false | undefined;
-  if (!r.path || !menu) return [];
+  if (!r.path || !menu || r.path === ROTA_PERMISSOES) return [];
   return [
     {
       icon: menu.icon ?? 'web_asset',
