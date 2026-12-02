@@ -6,8 +6,10 @@ import {
   SaeaPermissionsStore,
   provideSaeaPermissions,
   saeaHttpPermissionsStore,
+  saeaSameScreen,
 } from '@sistemas-saea/saea-design-system/permissions';
-import { tap } from 'rxjs';
+import { map, tap } from 'rxjs';
+import { ROTA_DO_ESCOPO } from './core/services/escopo.service';
 import { environment } from '../environments/environment';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AlunosEnturmacaoService } from './core/services/alunos-enturmacao.service';
@@ -18,13 +20,21 @@ import { routes } from './app.routes';
 /**
  * O store HTTP da lib, que relê o que quem está logado pode depois de cada gravação: a pessoa pode ter
  * mudado as próprias regras, e o menu e as telas mudam na hora, sem recarregar.
+ *
+ * As linhas da restrição "Filiais e séries" (rota escopo-colaborador) ficam nas mesmas tabelas, mas não são
+ * de uma tela: saem da lista de regras (senão o colaborador apareceria com "1 tela") e do aviso de "telas que
+ * este app não tem mais". Quem cuida delas é a tela Filiais e séries.
  */
 function storeDasPermissoes(): SaeaPermissionsStore {
   const http = saeaHttpPermissionsStore(API_PERMISSOES);
   const minhas = inject(MinhasPermissoesService);
+  const daRestricao = (rota: string) => saeaSameScreen(rota, ROTA_DO_ESCOPO);
   return {
     ...http,
+    rules: () => http.rules().pipe(map((regras) => regras.filter((r) => !daRestricao(r.screenId)))),
     save: (sujeito, tela, tipo, mudanca) => http.save(sujeito, tela, tipo, mudanca).pipe(tap(() => minhas.atualizar())),
+    syncScreens: (telas) =>
+      http.syncScreens!(telas).pipe(map((r) => ({ ...r, notInApp: r.notInApp.filter((rota) => !daRestricao(rota)) }))),
   };
 }
 
@@ -34,9 +44,11 @@ export const appConfig: ApplicationConfig = {
     provideRouter(routes),
     provideNoopAnimations(),
     provideHttpClient(withInterceptors([authInterceptor])),
-    // Tela de Permissões da lib: lê e grava nos MDs de permissão do RM pelo backend (/permissoes), com
-    // os perfis do RM no select (permissão por perfil além de por usuário) e restrição por filial e curso.
-    provideSaeaPermissions({ store: storeDasPermissoes, profiles: true }),
+    // Tela de Permissões (cópia da lib em features/permissoes): lê e grava nos MDs de permissão do RM pelo
+    // backend (/permissoes), com os perfis do RM no select (permissão por perfil além de por usuário).
+    // Sem o botão "Onde vale" (restrição de cada tela por filial e curso): quem limita o que cada colaborador
+    // vê por filial e série é a tela Filiais e séries.
+    provideSaeaPermissions({ store: storeDasPermissoes, profiles: true, restrictions: false }),
     // Layout e tema do colaborador (e o login sempre claro) já na primeira tela.
     provideAppInitializer(() => {
       inject(PreferenciasService);

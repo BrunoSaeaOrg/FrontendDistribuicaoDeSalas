@@ -233,6 +233,8 @@ export function fundirSalasEApi(
       // A mesma subturma repetida na resposta contaria os alunos duas vezes.
       if (turmas.some((t) => t.codTurma === parte.codTurma && t.idPerlet === dto.IDPERLET)) return;
       const nome = info?.TURMA ?? (daLinha ? dto.TURMA : undefined) ?? parte.codTurma;
+      // De outra série (restrição "Filiais e séries"): a da subturma, e na falta dela, a da linha.
+      const foraDoEscopo = !!(info ? info.FORADOESCOPO : dto.FORADOESCOPO);
       turmas.push({
         nome,
         nomeProprio: nome,
@@ -240,6 +242,7 @@ export function fundirSalasEApi(
         codTurma: parte.codTurma,
         idPerlet: dto.IDPERLET,
         segmento: info?.SEGMENTO ?? dto.SEGMENTO ?? mae?.SEGMENTO ?? '',
+        ...(foraDoEscopo ? { foraDoEscopo: true } : {}),
       });
     });
   });
@@ -258,10 +261,12 @@ export function fundirSalasEApi(
 
   // Livres: as turmas de OC_SAL_TURMAS sem vínculo, mais as que vieram sem sala em
   // OC_SAL_TURMASXSALAS (ex.: recém-liberadas), sem repetir, só das filiais com sala no ano.
-  // Subturma que está em alguma sala (em qualquer parte de uma COMPOSICAO) não é livre.
+  // Subturma que está em alguma sala (em qualquer parte de uma COMPOSICAO) não é livre. Turma de uma
+  // série que o colaborador não acessa também não: ele não pode vinculá-la.
   const candidatas = new Map<string, ApiTurmaDto | ApiTurmaXSalaDto>();
   [...turmasDasFiliais, ...semSala].forEach((dto) => {
     const chave = chaveTurma(dto);
+    if (dto.FORADOESCOPO) return;
     if (!subturmasComSala.has(chaveSubturma(dto.CODTURMA, dto.IDPERLET)) && !candidatas.has(chave)) {
       candidatas.set(chave, dto);
     }

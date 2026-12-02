@@ -451,7 +451,8 @@ export class TurmasComponent {
 
   async liberar(row: TurmaRow, cell: TurmaCell, turma: TurmaVinculada): Promise<void> {
     const sala = this.salasService.sala(row.id);
-    if (!sala || !this.editavel()) return;
+    // Turma de uma série que a pessoa não acessa: não tem o × (e o backend recusaria com 403).
+    if (!sala || !this.editavel() || turma.foraDoEscopo) return;
     const ok = await this.confirmDialog.confirm({
       title: 'Liberar turma da sala?',
       description: `${turma.nomeProprio} deixará de ocupar ${row.nome} no turno da ${NOME_TURNO[cell.turno]}.`,

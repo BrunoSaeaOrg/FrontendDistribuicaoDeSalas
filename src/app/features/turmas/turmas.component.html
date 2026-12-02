@@ -208,10 +208,18 @@
   @if (cell.turmas.length > 0) {
     <div class="turmas-chips" [class.turmas-chips--aberto]="cell.vinculadas.aberta">
       @for (chip of cell.vinculadas.visiveis; track chip.turma.codTurma + '|' + chip.turma.idPerlet) {
-        <span class="turmas-chip">
+        <span class="turmas-chip" [class.turmas-chip--fora]="chip.turma.foraDoEscopo">
           <saea-truncate class="turmas-chip-nome" maxWidth="100%" [label]="chip.titulo">{{ chip.nome }}</saea-truncate>
           <span class="turmas-chip-alunos" [saeaTooltip]="qtdAlunos(chip.turma.alunos)">{{ chip.turma.alunos }}</span>
-          @if (editavel()) {
+          @if (chip.turma.foraDoEscopo) {
+            <!-- Restrição "Filiais e séries": a turma ocupa a sala, mas é de uma série que a pessoa não acessa. -->
+            <span
+              class="turmas-chip-trava material-icons"
+              saeaTooltip="Turma de uma série que você não acessa"
+              aria-label="Turma de uma série que você não acessa"
+              role="img"
+            >lock</span>
+          } @else if (editavel()) {
             @if (cell.liberando === chip.turma.codTurma) {
               <saea-spinner class="turmas-gravando" [size]="14" label="Gravando no RM" />
             } @else {

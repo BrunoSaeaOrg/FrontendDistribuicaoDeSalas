@@ -9,6 +9,11 @@ export interface TurmaVinculada {
   codTurma: string;
   idPerlet: number;
   segmento: string;
+  /**
+   * Turma de uma série que o colaborador não acessa (restrição "Filiais e séries"): fica na sala, porque
+   * ocupa a sala, mas não dá para liberar nem mover, e não entra no Mapa de Ocupação.
+   */
+  foraDoEscopo?: boolean;
 }
 
 /**

@@ -9,10 +9,13 @@ import {
 } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { Router } from '@angular/router';
+import { SaeaButtonComponent } from '@sistemas-saea/saea-design-system';
 import { AuthService } from '../../core/auth/auth.service';
+import { ROTA_FILIAIS_SERIES } from '../../core/auth/tela-liberada.guard';
 import { BreakpointService } from '../../core/services/breakpoint.service';
 import { LAYOUTS, LayoutApp, LayoutService } from '../../core/services/layout.service';
 import { MinhasPermissoesService, ROTA_PERMISSOES } from '../../core/services/minhas-permissoes.service';
+import { NovidadePermissoesService } from '../../core/services/novidade-permissoes.service';
 import { UsuarioService } from '../../core/services/usuario.service';
 
 /**
@@ -20,11 +23,14 @@ import { UsuarioService } from '../../core/services/usuario.service';
  * foto abre o menu. A tela de Permissões fica aqui, e não no menu lateral, para quem tem Ver nela
  * (como o saea-auth-header da lib, desde a 0.11). A foto vem da FV.APP.DESKUSER; sem ela, ficam as iniciais. Vai logo
  * depois do switch de tema, no cabeçalho do desktop e no do celular.
+ *
+ * Para quem recebeu acesso a Permissões, a "Novidade" (NovidadePermissoesService, o mesmo jeito da agenda do
+ * Outlook no Reserva de Salas): um ponto pulsante no avatar e um cartão no topo do menu, por até 7 dias.
  */
 @Component({
   selector: 'app-user-avatar',
   standalone: true,
-  imports: [MatIconModule],
+  imports: [MatIconModule, SaeaButtonComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <button
@@ -32,7 +38,7 @@ import { UsuarioService } from '../../core/services/usuario.service';
       type="button"
       aria-haspopup="menu"
       [attr.aria-expanded]="menuAberto()"
-      [attr.aria-label]="'Menu de ' + nomeCompleto()"
+      [attr.aria-label]="'Menu de ' + nomeCompleto() + (novidade.ativa() ? ' (tem novidade)' : '')"
       [title]="nomeCompleto()"
       (click)="menuAberto.set(!menuAberto())"
     >
@@ -42,8 +48,40 @@ import { UsuarioService } from '../../core/services/usuario.service';
         {{ iniciais() }}
       }
     </button>
+    @if (novidade.ativa()) {
+      <!-- Ponto pulsante de "novidade": fora do botão, porque o avatar corta o que passa do círculo. -->
+      <span class="saea-header-avatar-novidade" aria-hidden="true"></span>
+    }
     @if (menuAberto()) {
       <div class="saea-header-menu" role="menu">
+        <!-- Novidade das permissões: fica até 7 dias, ou até abrir Permissões / Filiais e séries ou "Agora não". -->
+        @if (novidade.ativa()) {
+          @let dias = novidade.diasRestantes();
+          <section class="saea-header-novidade" aria-labelledby="saea-header-novidade-titulo">
+            <div class="saea-header-novidade-topo">
+              <span class="saea-header-novidade-icone" aria-hidden="true"><mat-icon>admin_panel_settings</mat-icon></span>
+              <div class="saea-header-novidade-cabeca">
+                <span class="saea-header-novidade-selo">Novidade</span>
+                <strong class="saea-header-novidade-titulo" id="saea-header-novidade-titulo">Você tem acesso às Permissões</strong>
+              </div>
+            </div>
+            <p class="saea-header-novidade-texto">
+              Você escolhe o que cada colaborador vê e faz em cada tela e, em Filiais e séries, as unidades e séries de
+              cada um.
+            </p>
+            <p class="saea-header-novidade-prazo">
+              <mat-icon aria-hidden="true">schedule</mat-icon>
+              Este aviso fica aqui por mais {{ dias }} {{ dias === 1 ? 'dia' : 'dias' }}.
+            </p>
+            <div class="saea-header-novidade-acoes">
+              <button saea-button size="sm" type="button" icon="admin_panel_settings" (click)="abrirPermissoes()">
+                Abrir Permissões
+              </button>
+              <button saea-button size="sm" variant="ghost" type="button" (click)="novidade.dispensar()">Agora não</button>
+            </div>
+          </section>
+          <div class="saea-header-menu-divisor" role="separator"></div>
+        }
         <!-- Os layouts só mudam o desktop (o mobile não tem menu lateral). -->
         @if (!breakpoint.isMobile()) {
           <div class="saea-header-menu-grupo">Layout</div>
@@ -64,6 +102,10 @@ import { UsuarioService } from '../../core/services/usuario.service';
           <button type="button" role="menuitem" (click)="abrirPermissoes()">
             <mat-icon>admin_panel_settings</mat-icon> Permissões
           </button>
+          <!-- O que cada colaborador vê (unidades e séries): quem cuida das permissões cuida disto também. -->
+          <button type="button" role="menuitem" (click)="abrirFiliaisSeries()">
+            <mat-icon>filter_alt</mat-icon> Filiais e séries
+          </button>
         }
         <button type="button" role="menuitem" (click)="sair()">
           <mat-icon>logout</mat-icon> Sair
@@ -79,6 +121,7 @@ export class UserAvatarComponent {
   private readonly usuario = inject(UsuarioService);
   private readonly router = inject(Router);
   readonly minhasPermissoes = inject(MinhasPermissoesService);
+  readonly novidade = inject(NovidadePermissoesService);
   readonly breakpoint = inject(BreakpointService);
   readonly layout = inject(LayoutService);
   readonly layouts = LAYOUTS;
@@ -140,9 +183,17 @@ export class UserAvatarComponent {
     this.layout.escolher(layout);
   }
 
+  /** Abrir as telas encerra a novidade (também quando já está nela e a navegação não acontece). */
   abrirPermissoes(): void {
     this.menuAberto.set(false);
+    this.novidade.encerrar();
     void this.router.navigateByUrl(`/${ROTA_PERMISSOES}`);
+  }
+
+  abrirFiliaisSeries(): void {
+    this.menuAberto.set(false);
+    this.novidade.encerrar();
+    void this.router.navigateByUrl(`/${ROTA_FILIAIS_SERIES}`);
   }
 
   /** O logout do AuthService já leva para /login. */

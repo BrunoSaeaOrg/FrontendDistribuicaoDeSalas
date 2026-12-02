@@ -208,6 +208,21 @@
 .turmas-chip:not(.turmas-chip--mais):not(:has(.turmas-chip-acao, saea-spinner)) {
   padding-right: var(--sp-1);
 }
+/*
+ * Turma de uma série que a pessoa não acessa (restrição "Filiais e séries"): ocupa a sala, então
+ * aparece, mas tracejada e mais apagada, com um cadeado no lugar do × de liberar.
+ */
+.turmas-chip--fora {
+  border-style: dashed;
+  background: var(--saea-surface-sunken);
+  color: var(--saea-ink-soft);
+}
+.turmas-chip-trava {
+  flex-shrink: 0;
+  font-size: 14px;
+  color: var(--saea-ink-faint);
+  cursor: default;
+}
 .turmas-chip-nome {
   min-width: 0;
 }

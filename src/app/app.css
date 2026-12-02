@@ -48,13 +48,6 @@
   padding-top: var(--sp-4);
 }
 
-/* Aviso do nível "Ver" acima da tela: o margin negativo tira o gap que o <router-outlet> vazio somaria. */
-.aviso-somente-leitura {
-  display: block;
-  flex: none;
-  margin-bottom: calc(-1 * var(--sp-5));
-}
-
 .saea-main-top {
   display: flex;
   align-items: center;

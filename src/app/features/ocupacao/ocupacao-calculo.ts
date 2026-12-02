@@ -86,6 +86,8 @@ export function entradasDasSalas(salas: readonly Sala[], pctDaFilial: (codFilial
             : alunosNaSala > 0
               ? (s.capacidade * t.alunos) / alunosNaSala
               : s.capacidade / turmas.length;
+        // Turma de uma série que o colaborador não acessa: divide a sala (a conta acima), mas não entra no mapa.
+        if (t.foraDoEscopo) return;
         lista.push({
           unidadeId: s.unidadeId,
           turno,

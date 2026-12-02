@@ -46,6 +46,8 @@ export interface ApiTurmaXSalaDto extends ApiSalaDto {
   TURNO?: string;
   OCUPACAO: number;
   COMPOSICAO?: string;
+  /** Turma de uma série que o colaborador não acessa (restrição "Filiais e séries"); sem a restrição, não vem. */
+  FORADOESCOPO?: boolean;
 }
 
 export interface ApiTurmaDto {
@@ -58,6 +60,8 @@ export interface ApiTurmaDto {
   TURMA: string;
   TURNO: string;
   OCUPACAO: number;
+  /** Turma de uma série que o colaborador não acessa: a tela não a oferece para vincular. */
+  FORADOESCOPO?: boolean;
 }
 
 /**

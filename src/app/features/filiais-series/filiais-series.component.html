@@ -1,0 +1,169 @@
+<div class="fs-page">
+  <app-card
+    class="saea-card-fill saea-carregavel"
+    title="Filiais e séries"
+    subtitle="O que cada colaborador vê no Distribuição. Quem não está na lista vê todas as unidades e séries."
+  >
+    <app-carregando [ativo]="lendo()" texto="Lendo as unidades, as séries e os colaboradores no RM..." [estimativaMs]="estimativaLeitura" />
+    <app-carregando
+      [ativo]="!!gravando()"
+      [texto]="gravando() === 'remover' ? 'Tirando a restrição no RM...' : 'Gravando as filiais e séries no RM...'"
+      [estimativaMs]="estimativaGravacao()"
+    />
+
+    @if (erroLeitura(); as erro) {
+      <div class="fs-erro">
+        <app-alert tone="danger">{{ erro }}</app-alert>
+        <button saea-button variant="secondary" type="button" icon="refresh" (click)="carregar()">Tentar de novo</button>
+      </div>
+    } @else {
+      <div class="fs-layout">
+        <!-- Esquerda: quem tem a restrição, e a busca para pôr mais alguém. -->
+        <aside class="fs-lista" aria-label="Colaboradores com restrição">
+          @if (podeEditar()) {
+            <form class="fs-busca" (submit)="buscar($event)">
+              <saea-input
+                class="fs-busca-campo"
+                label="Restringir outro colaborador"
+                placeholder="Login ou CPF"
+                icon="person_search"
+                [value]="login()"
+                (valueChange)="login.set($event); erroBusca.set(null)"
+                [error]="erroBusca()"
+                [maxlength]="20"
+              />
+              <button saea-button variant="secondary" type="submit" [loading]="buscando()" [disabled]="!login().trim()">Buscar</button>
+            </form>
+          }
+
+          @if (lista().length === 0 && !lendo()) {
+            <p class="fs-lista-vazia">Ninguém tem restrição: todos veem todas as unidades e séries.</p>
+          }
+          <ul class="fs-colaboradores" role="list">
+            @for (c of lista(); track c.codUsuario) {
+              <li>
+                <button
+                  type="button"
+                  class="fs-colaborador"
+                  [class.fs-colaborador--ativo]="atual()?.codUsuario === c.codUsuario"
+                  [attr.aria-current]="atual()?.codUsuario === c.codUsuario ? 'true' : null"
+                  (click)="escolher(c.codUsuario)"
+                >
+                  <span class="fs-colaborador-nome">{{ c.nome }}</span>
+                  <span class="fs-colaborador-detalhe">{{ c.codUsuario }} · {{ resumoDoColaborador(c) }}</span>
+                </button>
+              </li>
+            }
+          </ul>
+        </aside>
+
+        <!-- Direita: as unidades e as séries de quem está aberto. -->
+        <section class="fs-editor" [attr.aria-label]="atual() ? 'Filiais e séries de ' + atual()!.nome : null">
+          @if (atual(); as colaborador) {
+            <header class="fs-editor-cabecalho">
+              <div class="fs-editor-quem">
+                <span class="fs-editor-nome">{{ colaborador.nome }}</span>
+                <span class="fs-editor-login">{{ colaborador.codUsuario }}</span>
+              </div>
+              @if (temRestricaoGravada()) {
+                <saea-badge tone="warning">Vê só o que está marcado</saea-badge>
+              } @else {
+                <saea-badge tone="info">Sem restrição: vê tudo</saea-badge>
+              }
+            </header>
+
+            <p class="fs-dica">
+              Marque as unidades que o colaborador vê. Em cada unidade, marque as séries; sem nenhuma série marcada, vale
+              para todas as séries da unidade. Unidade sem marca fica de fora.
+            </p>
+
+            <div class="fs-filiais">
+              @for (filial of opcoes().filiais; track filial.codFilial) {
+                <div class="fs-filial" [class.fs-filial--marcada]="marcada(filial.codFilial)">
+                  <div class="fs-filial-linha">
+                    <saea-checkbox
+                      [label]="filial.nome"
+                      [checked]="marcada(filial.codFilial)"
+                      [disabled]="!podeEditar() || !!gravando()"
+                      (checkedChange)="marcarFilial(filial.codFilial, $event)"
+                    />
+                    @if (marcada(filial.codFilial)) {
+                      <span class="fs-filial-resumo">{{ resumoDaFilial(filial.codFilial) }}</span>
+                    }
+                  </div>
+
+                  @if (marcada(filial.codFilial)) {
+                    <div class="fs-cursos" [attr.aria-label]="'Séries de ' + filial.nome" role="group">
+                      @for (curso of opcoes().cursos; track curso.codCurso) {
+                        <div class="fs-curso">
+                          <div class="fs-curso-linha">
+                            <saea-checkbox
+                              [label]="curso.nome"
+                              [checked]="cursoInteiro(filial.codFilial, curso)"
+                              [indeterminate]="cursoEmParte(filial.codFilial, curso)"
+                              [disabled]="!podeEditar() || !!gravando()"
+                              (checkedChange)="marcarCurso(filial.codFilial, curso, $event)"
+                            />
+                            @if (curso.series.length > 0) {
+                              <button
+                                type="button"
+                                class="fs-curso-abrir"
+                                [attr.aria-expanded]="aberto(filial.codFilial, curso)"
+                                [attr.aria-label]="(aberto(filial.codFilial, curso) ? 'Esconder' : 'Ver') + ' as séries de ' + curso.nome"
+                                (click)="abrirCurso(filial.codFilial, curso)"
+                              >
+                                <span class="material-icons" aria-hidden="true">{{ aberto(filial.codFilial, curso) ? 'expand_less' : 'expand_more' }}</span>
+                                {{ curso.series.length }} {{ curso.series.length === 1 ? 'série' : 'séries' }}
+                              </button>
+                            }
+                          </div>
+                          @if (aberto(filial.codFilial, curso)) {
+                            <div class="fs-series">
+                              @for (serie of curso.series; track serie.codHabilitacao) {
+                                <saea-checkbox
+                                  [label]="serie.nome"
+                                  [checked]="serieMarcada(filial.codFilial, curso, serie.codHabilitacao)"
+                                  [disabled]="!podeEditar() || !!gravando()"
+                                  (checkedChange)="marcarSerie(filial.codFilial, curso, serie.codHabilitacao, $event)"
+                                />
+                              }
+                            </div>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                </div>
+              } @empty {
+                <app-alert tone="warning">O RM não informou as unidades (consulta API.PERM.FILIAIS): não dá para marcar a restrição.</app-alert>
+              }
+            </div>
+
+            @if (podeEditar()) {
+              <footer class="fs-acoes">
+                @if (temRestricaoGravada()) {
+                  <button saea-button variant="ghost" type="button" icon="lock_open" [disabled]="!!gravando()" (click)="tirarRestricao()">
+                    Tirar a restrição
+                  </button>
+                }
+                <span class="fs-acoes-espaco"></span>
+                <button saea-button variant="ghost" type="button" [disabled]="!mudou() || !!gravando()" (click)="descartar()">Descartar</button>
+                <button saea-button type="button" icon="save" [loading]="gravando() === 'salvar'" [disabled]="!mudou()" (click)="salvar()">
+                  Salvar
+                </button>
+              </footer>
+            } @else {
+              <p class="fs-dica fs-dica--leitura">Você pode ver as filiais e séries, mas só quem altera as permissões pode mudá-las.</p>
+            }
+          } @else {
+            <app-empty-state
+              icon="filter_alt"
+              title="Escolha um colaborador"
+              [description]="podeEditar() ? 'Escolha na lista ou busque pelo login ou CPF para marcar as unidades e séries que ele vê.' : 'Escolha na lista para ver as unidades e séries de cada um.'"
+            />
+          }
+        </section>
+      </div>
+    }
+  </app-card>
+</div>

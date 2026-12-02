@@ -122,3 +122,12 @@ describe('ocupacao-calculo', () => {
     expect(fimDaEscala(1.25)).toBe(1.25);
   });
 });
+
+describe('ocupacao-calculo com a restrição "Filiais e séries"', () => {
+  it('turma de outra série divide a sala, mas não entra no mapa', () => {
+    const salas = [sala('A', 1, 30, { manha: [turma('EF1A-M', 10), { ...turma('EF5A-M', 20), foraDoEscopo: true }] })];
+    const grupos = agruparEntradas(entradasDasSalas(salas, pct), { ...TODAS, agrupar: 'turma' }, nome);
+    // Fica só a turma da série dele, com a parte dela da sala (10 de 30 alunos = 10 de capacidade).
+    expect(grupos.map((g) => [g.label, g.capacidade])).toEqual([['EF1A-M (Unidade 1)', 10]]);
+  });
+});

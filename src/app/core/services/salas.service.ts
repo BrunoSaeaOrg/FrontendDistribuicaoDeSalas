@@ -334,7 +334,8 @@ export class SalasService {
     return this._salas()
       .filter((s) => s.id !== sala.id && s.codFilial === sala.codFilial)
       .flatMap((s) =>
-        this.turmasNoTurno(s, turno).map((t) => ({
+        // A de outra série (restrição "Filiais e séries") não se move daqui.
+        this.turmasNoTurno(s, turno).filter((t) => !t.foraDoEscopo).map((t) => ({
           codTurma: t.codTurma,
           idPerlet: t.idPerlet,
           nome: t.nome,

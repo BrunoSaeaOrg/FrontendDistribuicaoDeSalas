@@ -265,3 +265,28 @@ describe('nomesDasUnidades', () => {
     expect(nomesDasUnidades(new Map([[9, '  ']])).get(9)).toBe('Unidade 9');
   });
 });
+
+describe('fundirSalasEApi com a restrição "Filiais e séries" (FORADOESCOPO)', () => {
+  it('turma de outra série fica na sala (a sala está ocupada), marcada, e não vira livre', () => {
+    const minha = turma('EF1A-M');
+    const outra = { ...turma('EF5A-M'), FORADOESCOPO: true };
+
+    const r = fundirSalasEApi([sala('12')], [vinculo(minha, '12'), vinculo(outra, '12')], [minha, outra]);
+
+    const naSala = r.salas[0].turnos.manha ?? [];
+    expect(naSala.map((t) => [t.codTurma, !!t.foraDoEscopo])).toEqual([
+      ['EF1A-M', false],
+      ['EF5A-M', true],
+    ]);
+    expect(r.turmasLivres).toEqual([]);
+  });
+
+  it('turma sem sala de outra série não aparece para vincular; a da série dele, sim', () => {
+    const minha = turma('EF1B-M');
+    const outra = { ...turma('EF5B-M'), FORADOESCOPO: true };
+
+    const r = fundirSalasEApi([sala('12')], [vinculo({ ...outra }, '')], [minha, outra]);
+
+    expect(r.turmasLivres.map((t) => t.codTurma)).toEqual(['EF1B-M']);
+  });
+});

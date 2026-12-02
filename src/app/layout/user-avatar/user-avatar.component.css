@@ -55,7 +55,8 @@
   overflow: hidden;
 }
 
-.saea-header-menu button {
+/* Os itens do menu; os botões da lib (saea-button) no cartão de novidade ficam com o estilo deles. */
+.saea-header-menu button:not([saea-button]) {
   width: 100%;
   display: flex;
   align-items: center;
@@ -69,8 +70,8 @@
   font-size: var(--fs-md);
   text-align: left;
 }
-.saea-header-menu button:hover,
-.saea-header-menu button:focus-visible {
+.saea-header-menu button:not([saea-button]):hover,
+.saea-header-menu button:not([saea-button]):focus-visible {
   background: var(--saea-bg);
 }
 
@@ -112,4 +113,129 @@
 }
 :host-context(.saea-shell--lateral) .saea-header-avatar:focus-visible {
   outline-color: var(--saea-primary);
+}
+
+/* ── Novidade das permissões (NovidadePermissoesService) ───────────────────────────────────────
+ * O mesmo jeito da agenda do Outlook no Reserva de Salas: o ponto laranja pulsante no avatar e o
+ * cartão no topo do menu. O laranja é o --saea-warning (#ee6211; no escuro, #f4b344), a mesma cor
+ * da novidade do Reserva. */
+.saea-header-avatar-novidade {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--saea-warning);
+  box-shadow: 0 0 0 2px var(--saea-chrome);
+  pointer-events: none;
+}
+.saea-header-avatar-novidade::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--saea-warning);
+  animation: novidade-pulso 1.8s var(--ease-out) infinite;
+}
+@keyframes novidade-pulso {
+  0% {
+    transform: scale(1);
+    opacity: 0.75;
+  }
+  70%,
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .saea-header-avatar-novidade::after {
+    animation: none;
+  }
+}
+/* Na "Barra lateral" o cabeçalho é a superfície da página: o anel do ponto acompanha. */
+:host-context(.saea-shell--lateral) .saea-header-avatar-novidade {
+  box-shadow: 0 0 0 2px var(--saea-bg);
+}
+
+.saea-header-novidade {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-sizing: border-box;
+  width: 336px;
+  max-width: calc(100vw - 32px);
+  padding: 12px 14px;
+  color: var(--saea-ink);
+  font-family: var(--font-body);
+}
+.saea-header-novidade-topo {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.saea-header-novidade-icone {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--saea-primary) 14%, var(--saea-surface));
+}
+.saea-header-novidade-icone mat-icon {
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  color: var(--saea-primary-strong, var(--saea-primary));
+}
+.saea-header-novidade-cabeca {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+.saea-header-novidade-selo {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--saea-warning) 14%, transparent);
+  color: color-mix(in srgb, var(--saea-warning) 72%, var(--saea-ink));
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.saea-header-novidade-titulo {
+  font-size: 15px;
+  line-height: 1.3;
+}
+.saea-header-novidade-texto {
+  margin: 0;
+  color: var(--saea-ink-soft);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.saea-header-novidade-prazo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--saea-ink-faint);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.saea-header-novidade-prazo mat-icon {
+  font-size: 16px;
+  width: 16px;
+  height: 16px;
+  color: inherit;
+}
+.saea-header-novidade-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
