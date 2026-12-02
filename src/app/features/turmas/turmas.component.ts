@@ -14,7 +14,7 @@ import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.s
 import { motivoDaFalha, SalasService } from '../../core/services/salas.service';
 import { ToastService } from '../../core/services/toast.service';
 import { UiModeService } from '../../core/services/ui-mode.service';
-import { espacoParaMotivo, nomeDoAndar, Turno, TurmaVinculada, unidadeNoFiltro } from '../../core/models';
+import { espacoParaMotivo, nomeDoAndar, Turno, TurmaVinculada, turmasParaMostrar, unidadeNoFiltro } from '../../core/models';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BadgeComponent } from '../../shared/ui/badge/badge.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
@@ -270,7 +270,10 @@ export class TurmasComponent {
     const considerar = (t: { nome: string; segmento: string }) => {
       if (segmento === 'todas' || t.segmento === segmento) series.add(this.salasService.serieFromNome(t.nome));
     };
-    this.salasService.salas().forEach((s) => TURNOS.forEach((turno) => this.salasService.turmasNoTurno(s, turno).forEach(considerar)));
+    // As de outra série não entram: o nome delas não diz a série (vem "Outra série" do back).
+    this.salasService
+      .salas()
+      .forEach((s) => TURNOS.forEach((turno) => this.salasService.turmasNoTurno(s, turno).filter((t) => !t.foraDoEscopo).forEach(considerar)));
     this.salasService.turmasLivres().forEach(considerar);
     return [
       { value: 'todas', label: 'Todas as séries' },
@@ -342,14 +345,15 @@ export class TurmasComponent {
           turno,
           chave,
           turmas,
+          // As de outra série (restrição "Filiais e séries"): um chip só, "Ocupada por outra série", sem os alunos.
           vinculadas: emChips(
-            turmas.map((t) => ({
+            turmasParaMostrar(turmas).map((t) => ({
               turma: t,
-              nome: nomeNoTurno(t.nomeProprio, turno),
-              titulo: `${t.nomeProprio} · ${qtdAlunos(t.alunos)}`,
+              nome: t.foraDoEscopo ? t.nomeProprio : nomeNoTurno(t.nomeProprio, turno),
+              titulo: t.foraDoEscopo ? `${t.nomeProprio}: turma de uma série que você não acessa` : `${t.nomeProprio} · ${qtdAlunos(t.alunos)}`,
             })),
             abertas.has(`${chave}|vinculadas`),
-            (c) => `${c.nome} · ${c.turma.alunos} al.`,
+            (c) => (c.turma.foraDoEscopo ? c.nome : `${c.nome} · ${c.turma.alunos} al.`),
           ),
           marcadas: emChips(selecionadas, abertas.has(`${chave}|marcadas`), (o) => o.nomeCurto),
           alunos,

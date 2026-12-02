@@ -210,7 +210,9 @@
       @for (chip of cell.vinculadas.visiveis; track chip.turma.codTurma + '|' + chip.turma.idPerlet) {
         <span class="turmas-chip" [class.turmas-chip--fora]="chip.turma.foraDoEscopo">
           <saea-truncate class="turmas-chip-nome" maxWidth="100%" [label]="chip.titulo">{{ chip.nome }}</saea-truncate>
-          <span class="turmas-chip-alunos" [saeaTooltip]="qtdAlunos(chip.turma.alunos)">{{ chip.turma.alunos }}</span>
+          @if (!chip.turma.foraDoEscopo) {
+            <span class="turmas-chip-alunos" [saeaTooltip]="qtdAlunos(chip.turma.alunos)">{{ chip.turma.alunos }}</span>
+          }
           @if (chip.turma.foraDoEscopo) {
             <!-- Restrição "Filiais e séries": a turma ocupa a sala, mas é de uma série que a pessoa não acessa. -->
             <span

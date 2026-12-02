@@ -11,9 +11,35 @@ export interface TurmaVinculada {
   segmento: string;
   /**
    * Turma de uma série que o colaborador não acessa (restrição "Filiais e séries"): fica na sala, porque
-   * ocupa a sala, mas não dá para liberar nem mover, e não entra no Mapa de Ocupação.
+   * ocupa a sala (e a capacidade conta os alunos dela), mas vem do back sem nome nem código de verdade; a tela
+   * mostra só "Ocupada por outra série" (turmasParaMostrar), não deixa liberar nem mover, e o Mapa de Ocupação
+   * não a conta.
    */
   foraDoEscopo?: boolean;
+}
+
+/** O que a tela mostra no lugar das turmas de outra série: a sala está ocupada, não por quem. */
+export const NOME_OUTRA_SERIE = 'Ocupada por outra série';
+
+/**
+ * As turmas de um turno como a tela mostra: as que o colaborador vê, uma a uma, e as de outra série juntas num
+ * item só, "Ocupada por outra série". Os alunos delas ficam somados nele, só para a conta (a tela não os mostra).
+ */
+export function turmasParaMostrar(turmas: readonly TurmaVinculada[]): TurmaVinculada[] {
+  const fora = turmas.filter((t) => t.foraDoEscopo);
+  if (fora.length === 0) return [...turmas];
+  return [
+    ...turmas.filter((t) => !t.foraDoEscopo),
+    {
+      nome: NOME_OUTRA_SERIE,
+      nomeProprio: NOME_OUTRA_SERIE,
+      alunos: fora.reduce((total, t) => total + t.alunos, 0),
+      codTurma: 'outra-serie',
+      idPerlet: fora[0].idPerlet,
+      segmento: '',
+      foraDoEscopo: true,
+    },
+  ];
 }
 
 /**

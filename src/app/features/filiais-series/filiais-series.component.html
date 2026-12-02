@@ -78,7 +78,7 @@
             </p>
 
             <div class="fs-filiais">
-              @for (filial of opcoes().filiais; track filial.codFilial) {
+              @for (filial of filiaisDaTela(); track filial.codFilial) {
                 <div class="fs-filial" [class.fs-filial--marcada]="marcada(filial.codFilial)">
                   <div class="fs-filial-linha">
                     <saea-checkbox
@@ -88,54 +88,74 @@
                       (checkedChange)="marcarFilial(filial.codFilial, $event)"
                     />
                     @if (marcada(filial.codFilial)) {
-                      <span class="fs-filial-resumo">{{ resumoDaFilial(filial.codFilial) }}</span>
+                      <span class="fs-filial-resumo">{{ resumoDaFilial(filial) }}</span>
                     }
                   </div>
 
                   @if (marcada(filial.codFilial)) {
+                    <!-- Os segmentos da unidade (API.PERM.SERIES), cada um com as séries que ela tem. -->
                     <div class="fs-cursos" [attr.aria-label]="'Séries de ' + filial.nome" role="group">
-                      @for (curso of opcoes().cursos; track curso.codCurso) {
+                      @for (segmento of filial.segmentos; track segmento.nome) {
                         <div class="fs-curso">
                           <div class="fs-curso-linha">
                             <saea-checkbox
-                              [label]="curso.nome"
-                              [checked]="cursoInteiro(filial.codFilial, curso)"
-                              [indeterminate]="cursoEmParte(filial.codFilial, curso)"
+                              [label]="segmento.nome"
+                              [checked]="segmentoInteiro(filial, segmento)"
+                              [indeterminate]="segmentoEmParte(filial, segmento)"
                               [disabled]="!podeEditar() || !!gravando()"
-                              (checkedChange)="marcarCurso(filial.codFilial, curso, $event)"
+                              (checkedChange)="marcarSegmento(filial, segmento, $event)"
                             />
-                            @if (curso.series.length > 0) {
-                              <button
-                                type="button"
-                                class="fs-curso-abrir"
-                                [attr.aria-expanded]="aberto(filial.codFilial, curso)"
-                                [attr.aria-label]="(aberto(filial.codFilial, curso) ? 'Esconder' : 'Ver') + ' as séries de ' + curso.nome"
-                                (click)="abrirCurso(filial.codFilial, curso)"
-                              >
-                                <span class="material-icons" aria-hidden="true">{{ aberto(filial.codFilial, curso) ? 'expand_less' : 'expand_more' }}</span>
-                                {{ curso.series.length }} {{ curso.series.length === 1 ? 'série' : 'séries' }}
-                              </button>
-                            }
+                            <button
+                              type="button"
+                              class="fs-curso-abrir"
+                              [attr.aria-expanded]="aberto(filial, segmento)"
+                              [attr.aria-label]="(aberto(filial, segmento) ? 'Esconder' : 'Ver') + ' as séries de ' + segmento.nome"
+                              (click)="abrirSegmento(filial, segmento)"
+                            >
+                              <span class="material-icons" aria-hidden="true">{{ aberto(filial, segmento) ? 'expand_less' : 'expand_more' }}</span>
+                              {{ segmento.series.length }} {{ segmento.series.length === 1 ? 'série' : 'séries' }}
+                            </button>
                           </div>
-                          @if (aberto(filial.codFilial, curso)) {
+                          @if (aberto(filial, segmento)) {
                             <div class="fs-series">
-                              @for (serie of curso.series; track serie.codHabilitacao) {
+                              @for (serie of segmento.series; track serie.codCurso + '|' + serie.codHabilitacao) {
                                 <saea-checkbox
                                   [label]="serie.nome"
-                                  [checked]="serieMarcada(filial.codFilial, curso, serie.codHabilitacao)"
+                                  [checked]="serieMarcada(filial.codFilial, serie)"
                                   [disabled]="!podeEditar() || !!gravando()"
-                                  (checkedChange)="marcarSerie(filial.codFilial, curso, serie.codHabilitacao, $event)"
+                                  (checkedChange)="marcarSerie(filial, serie, $event)"
                                 />
                               }
                             </div>
                           }
                         </div>
                       }
+
+                      <!-- Gravado antes e que a consulta não traz para a unidade: aparece para dar para tirar. -->
+                      @let fora = foraDaLista(filial);
+                      @if (fora.length > 0) {
+                        <div class="fs-curso fs-curso--fora">
+                          <p class="fs-fora-titulo">Gravadas, mas fora da lista desta unidade no RM</p>
+                          <div class="fs-series">
+                            @for (serie of fora; track serie.codCurso + '|' + serie.codHabilitacao) {
+                              <saea-checkbox
+                                [label]="serie.nome"
+                                [checked]="true"
+                                [disabled]="!podeEditar() || !!gravando()"
+                                (checkedChange)="tirarForaDaLista(filial.codFilial, serie, $event)"
+                              />
+                            }
+                          </div>
+                        </div>
+                      }
+                      @if (filial.segmentos.length === 0) {
+                        <p class="fs-sem-series">Esta unidade não tem séries na consulta do RM: vale para a unidade inteira.</p>
+                      }
                     </div>
                   }
                 </div>
               } @empty {
-                <app-alert tone="warning">O RM não informou as unidades (consulta API.PERM.FILIAIS): não dá para marcar a restrição.</app-alert>
+                <app-alert tone="warning">O RM não informou as séries das unidades (consulta API.PERM.SERIES): não dá para marcar a restrição.</app-alert>
               }
             </div>
 

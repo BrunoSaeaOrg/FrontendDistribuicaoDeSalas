@@ -737,32 +737,18 @@ interface ScopeEdit {
       color: var(--saea-ink-soft);
       background: var(--saea-chip-bg);
     }
-    .saea-permissions__pill[data-level='edit'] {
-      color: var(--saea-success);
-      background: color-mix(in srgb, var(--saea-success) 12%, var(--saea-surface));
-    }
-    .saea-permissions__pill[data-level='view'] {
-      color: var(--saea-warning);
-      background: color-mix(in srgb, var(--saea-warning) 12%, var(--saea-surface));
-    }
+    /* Todos os níveis em preto, sem uma cor para cada um: o texto já diz o nível. */
+    .saea-permissions__pill[data-level='edit'],
+    .saea-permissions__pill[data-level='view'],
     .saea-permissions__pill[data-level='hide'] {
-      color: var(--saea-danger);
-      background: color-mix(in srgb, var(--saea-danger) 10%, var(--saea-surface));
+      color: var(--saea-ink);
     }
-    .saea-permissions__pill[data-level='none'] {
+    /* O padrão (sem regra gravada) e as outras regras: só o contorno, mais claro. */
+    .saea-permissions__pill[data-level='none'],
+    .saea-permissions__pill[data-level='edit-padrao'],
+    .saea-permissions__pill[data-level='hide-padrao'] {
       background: transparent;
       box-shadow: inset 0 0 0 1px var(--saea-border);
-    }
-    /* O padrão (sem regra gravada): a cor do nível, só no contorno. */
-    .saea-permissions__pill[data-level='edit-padrao'] {
-      color: var(--saea-success);
-      background: transparent;
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saea-success) 35%, transparent);
-    }
-    .saea-permissions__pill[data-level='hide-padrao'] {
-      color: var(--saea-danger);
-      background: transparent;
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saea-danger) 35%, transparent);
     }
     /* line-height explícito: o CSS global dos apps costuma mexer no dos títulos (h4). */
     .saea-permissions__group-name {
@@ -816,25 +802,23 @@ interface ScopeEdit {
     }
 
     /* ── Retorno da gravação ─────────────────────────────────────────── */
-    /* A linha acende na cor do nível gravado (Editar verde, Ver âmbar, Ocultar e erro vermelhos) e apaga. */
+    /*
+     * A linha acende e apaga: no azul de informação do app (o dos avisos e toasts "info", --saea-primary-fill;
+     * o --saea-info da lib é âmbar), o mesmo para todos os níveis; em vermelho só no erro.
+     */
     .saea-permissions__flash {
-      --flash: var(--saea-success);
+      --flash: var(--saea-primary-fill, var(--saea-primary));
       position: absolute;
       inset: 0;
       z-index: -1;
       pointer-events: none;
-      background: color-mix(in srgb, var(--flash) 16%, transparent);
+      background: color-mix(in srgb, var(--flash) 14%, transparent);
       box-shadow: inset 3px 0 0 var(--flash);
       animation: saea-permissions-flash 2.6s var(--ease-out) forwards;
     }
-    .saea-permissions__flash[data-tone='view'] {
-      --flash: var(--saea-warning);
-    }
-    .saea-permissions__flash[data-tone='hide'],
     .saea-permissions__flash[data-tone='error'] {
       --flash: var(--saea-danger);
-    }
-    .saea-permissions__flash[data-tone='error'] {
+      background: color-mix(in srgb, var(--flash) 14%, transparent);
       animation-duration: 5s;
     }
     @keyframes saea-permissions-flash {
@@ -858,6 +842,7 @@ interface ScopeEdit {
       font-weight: 600;
       line-height: 1.4;
       white-space: nowrap;
+      /* Verde de sucesso: é a confirmação da gravação, não a cor de um nível. */
       color: var(--saea-success);
       background: color-mix(in srgb, var(--saea-success) 14%, var(--saea-surface));
       animation: saea-permissions-saved 2.6s var(--ease-out) forwards;
@@ -995,31 +980,16 @@ interface ScopeEdit {
       font-weight: 600;
       color: var(--saea-ink);
     }
-    /* Cores dos níveis, as mesmas do resumo do grupo: Ocultar vermelho, Ver âmbar, Editar verde. */
-    .saea-permissions__level--active[data-level='hide'] {
-      color: var(--saea-danger);
-    }
-    .saea-permissions__level--active[data-level='view'] {
-      color: var(--saea-warning);
-    }
-    .saea-permissions__level--active[data-level='edit'] {
-      color: var(--saea-success);
-    }
     /*
      * O padrão (sem regra gravada): marcado, mas mais claro que uma regra gravada. Sem o branco e a sombra
-     * do botão gravado: um fundo leve e um contorno na cor do nível. Gravar a regra deixa o botão cheio.
+     * do botão gravado: um fundo leve, um contorno e o texto em cinza. Gravar a regra deixa o botão cheio.
+     * Todos os níveis em preto, sem uma cor para cada um.
      */
     .saea-permissions__level--padrao {
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent);
+      background: color-mix(in srgb, var(--saea-ink) 5%, var(--saea-surface));
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saea-ink) 22%, transparent);
       font-weight: 500;
-    }
-    .saea-permissions__level--padrao[data-level='edit'] {
-      background: color-mix(in srgb, var(--saea-success) 10%, var(--saea-surface));
-      color: color-mix(in srgb, var(--saea-success) 75%, var(--saea-surface));
-    }
-    .saea-permissions__level--padrao[data-level='hide'] {
-      background: color-mix(in srgb, var(--saea-danger) 8%, var(--saea-surface));
-      color: color-mix(in srgb, var(--saea-danger) 75%, var(--saea-surface));
+      color: var(--saea-ink-soft);
     }
 
     /* ── Diálogo de restrições ───────────────────────────────────────── */

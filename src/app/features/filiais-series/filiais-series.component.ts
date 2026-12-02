@@ -10,10 +10,14 @@ import {
   ColaboradorEscopo,
   EscopoService,
   FilialEscopo,
+  FilialOpcao,
   OpcoesEscopo,
+  SegmentoOpcao,
   SerieEscopo,
+  SerieOpcao,
   mensagemDoErro,
 } from '../../core/services/escopo.service';
+import { EscopoDoUsuarioService } from '../../core/services/escopo-do-usuario.service';
 import { MinhasPermissoesService, ROTA_PERMISSOES } from '../../core/services/minhas-permissoes.service';
 import { ToastService } from '../../core/services/toast.service';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
@@ -22,16 +26,14 @@ import { CarregandoComponent } from '../../shared/ui/carregando/carregando.compo
 import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dialog.service';
 import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
 
-type Curso = OpcoesEscopo['cursos'][number];
-
 /** As séries marcadas de um curso: 'todas' = o curso inteiro. */
 export type SeriesDoCurso = 'todas' | ReadonlySet<string>;
 
 /** O que está na tela: unidade → cursos marcados nela (nenhum = todas as séries da unidade). */
 export type Rascunho = ReadonlyMap<number, ReadonlyMap<string, SeriesDoCurso>>;
 
-/** A primeira leitura (as opções vêm de dois DataServers do RM): barra, não spinner. */
-const ESTIMATIVA_LEITURA_MS = 6_000;
+/** A primeira leitura (os colaboradores e as séries vêm de consultas do RM): barra, não spinner. */
+const ESTIMATIVA_LEITURA_MS = 4_000;
 /** Cada linha gravada no RM (MD) leva perto disto. */
 const MS_POR_GRAVACAO = 700;
 
@@ -71,6 +73,10 @@ export function filiaisDo(rascunho: Rascunho): FilialEscopo[] {
  * Escolhe-se o colaborador, as unidades que ele vê e, em cada uma, as séries (nenhuma marcada = todas as da
  * unidade). O backend corta os dados por isso em todas as telas.
  *
+ * As unidades e séries para marcar vêm da consulta API.PERM.SERIES: cada unidade só com as séries que tem,
+ * agrupadas por segmento (Educação Infantil, Anos Iniciais, Anos Finais, Ensino Médio). O que se grava continua
+ * sendo curso + série; a série gravada que não está na consulta aparece à parte, para dar para tirar.
+ *
  * Fica no menu do avatar, ao lado de Permissões, para quem tem Ver nela; gravar pede Alterar. Por enquanto só
  * neste app (sem mudar a lib nem o RM): as regras ficam nas MDs de permissão, numa tela própria.
  */
@@ -96,20 +102,21 @@ export class FiliaisSeriesComponent {
   private readonly permissoes = inject(MinhasPermissoesService);
   private readonly toast = inject(ToastService);
   private readonly confirmar = inject(ConfirmDialogService);
+  private readonly escopoDoUsuario = inject(EscopoDoUsuarioService);
 
   /** Gravar pede Alterar na tela de Permissões (o backend confere do mesmo jeito). */
   protected readonly podeEditar = computed(() => this.permissoes.pode(ROTA_PERMISSOES, 3));
 
   protected readonly lendo = signal(true);
   protected readonly erroLeitura = signal<string | null>(null);
-  protected readonly opcoes = signal<OpcoesEscopo>({ filiais: [], cursos: [] });
+  protected readonly opcoes = signal<OpcoesEscopo>({ filiais: [] });
   /** Os colaboradores com a restrição gravada no RM. */
   protected readonly colaboradores = signal<ColaboradorEscopo[]>([]);
   /** Achado pela busca e ainda sem restrição (some da lista se sair sem gravar). */
   protected readonly novo = signal<ColaboradorEscopo | null>(null);
   protected readonly selecionado = signal<string | null>(null);
   protected readonly rascunho = signal<Rascunho>(new Map());
-  /** Os cursos abertos (unidade|curso), para ver as séries. */
+  /** Os segmentos abertos (unidade|segmento), para ver as séries. */
   protected readonly abertos = signal<ReadonlySet<string>>(new Set());
 
   protected readonly login = signal('');
@@ -147,6 +154,20 @@ export class FiliaisSeriesComponent {
   );
 
   protected readonly nomeDaFilial = computed(() => new Map(this.opcoes().filiais.map((f) => [f.codFilial, f.nome])));
+
+  /**
+   * As unidades da tela: as da consulta e, depois, as gravadas para quem está aberto que a consulta não traz
+   * (sem séries para marcar; dá para ver e tirar).
+   */
+  protected readonly filiaisDaTela = computed<FilialOpcao[]>(() => {
+    const opcoes = this.opcoes().filiais;
+    const conhecidas = new Set(opcoes.map((f) => f.codFilial));
+    const outras = [...new Set([...this.gravado().map((f) => f.codFilial), ...this.rascunho().keys()])]
+      .filter((cod) => !conhecidas.has(cod))
+      .sort((a, b) => a - b)
+      .map((cod): FilialOpcao => ({ codFilial: cod, nome: `Filial ${cod}`, segmentos: [] }));
+    return [...opcoes, ...outras];
+  });
 
   constructor() {
     void this.carregar();
@@ -242,55 +263,70 @@ export class FiliaisSeriesComponent {
     this.mudar((r) => (marcar ? r.set(codFilial, r.get(codFilial) ?? new Map()) : r.delete(codFilial)));
   }
 
-  protected cursoInteiro(codFilial: number, curso: Curso): boolean {
-    return this.rascunho().get(codFilial)?.get(curso.codCurso) === 'todas';
+  protected serieMarcada(codFilial: number, serie: SerieOpcao): boolean {
+    return serieMarcada(this.rascunho().get(codFilial), serie);
   }
 
-  protected cursoEmParte(codFilial: number, curso: Curso): boolean {
-    const series = this.rascunho().get(codFilial)?.get(curso.codCurso);
-    return !!series && series !== 'todas' && series.size > 0;
+  protected segmentoInteiro(filial: FilialOpcao, segmento: SegmentoOpcao): boolean {
+    const cursos = this.rascunho().get(filial.codFilial);
+    return segmento.series.length > 0 && segmento.series.every((s) => serieMarcada(cursos, s));
   }
 
-  protected marcarCurso(codFilial: number, curso: Curso, marcar: boolean): void {
-    this.mudarCursos(codFilial, (cursos) => (marcar ? cursos.set(curso.codCurso, 'todas') : cursos.delete(curso.codCurso)));
+  protected segmentoEmParte(filial: FilialOpcao, segmento: SegmentoOpcao): boolean {
+    const cursos = this.rascunho().get(filial.codFilial);
+    const marcadas = segmento.series.filter((s) => serieMarcada(cursos, s)).length;
+    return marcadas > 0 && marcadas < segmento.series.length;
   }
 
-  protected serieMarcada(codFilial: number, curso: Curso, codHabilitacao: string): boolean {
-    const series = this.rascunho().get(codFilial)?.get(curso.codCurso);
-    return series === 'todas' || !!series?.has(codHabilitacao);
+  /** Marca ou desmarca todas as séries do segmento. */
+  protected marcarSegmento(filial: FilialOpcao, segmento: SegmentoOpcao, marcar: boolean): void {
+    this.mudarCursos(filial.codFilial, (cursos) => marcarSeries(cursos, filial, segmento.series, marcar));
   }
 
-  /** Desmarcar uma série de um curso inteiro deixa as outras; marcar todas volta a ser o curso inteiro. */
-  protected marcarSerie(codFilial: number, curso: Curso, codHabilitacao: string, marcar: boolean): void {
+  /** Desmarcar uma série de um curso inteiro deixa as outras; marcar todas as da unidade volta a ser o curso inteiro. */
+  protected marcarSerie(filial: FilialOpcao, serie: SerieOpcao, marcar: boolean): void {
+    this.mudarCursos(filial.codFilial, (cursos) => marcarSeries(cursos, filial, [serie], marcar));
+  }
+
+  /** As séries gravadas (ou no rascunho) que a consulta não traz para a unidade. */
+  protected foraDaLista(filial: FilialOpcao): SerieForaDaLista[] {
+    const gravadas = this.gravado().find((f) => f.codFilial === filial.codFilial)?.series ?? [];
+    return seriesForaDaLista(filial, this.rascunho().get(filial.codFilial), gravadas);
+  }
+
+  /** Desmarcar uma série fora da lista a tira do rascunho (some de vez ao salvar). */
+  protected tirarForaDaLista(codFilial: number, serie: SerieForaDaLista, marcado: boolean): void {
+    if (marcado) return;
     this.mudarCursos(codFilial, (cursos) => {
-      const atual = cursos.get(curso.codCurso);
-      const todas = curso.series.map((s) => s.codHabilitacao);
-      const series = new Set(atual === 'todas' ? todas : (atual ?? []));
-      if (marcar) series.add(codHabilitacao);
-      else series.delete(codHabilitacao);
-      if (series.size === 0) cursos.delete(curso.codCurso);
-      else if (todas.length > 0 && todas.every((s) => series.has(s))) cursos.set(curso.codCurso, 'todas');
-      else cursos.set(curso.codCurso, series);
+      const atual = cursos.get(serie.codCurso);
+      if (serie.codHabilitacao === null || atual === 'todas' || !atual) {
+        cursos.delete(serie.codCurso);
+        return;
+      }
+      const resto = new Set(atual);
+      resto.delete(serie.codHabilitacao);
+      if (resto.size === 0) cursos.delete(serie.codCurso);
+      else cursos.set(serie.codCurso, resto);
     });
   }
 
-  protected aberto(codFilial: number, curso: Curso): boolean {
-    return this.abertos().has(`${codFilial}|${curso.codCurso}`) || this.cursoEmParte(codFilial, curso);
+  protected aberto(filial: FilialOpcao, segmento: SegmentoOpcao): boolean {
+    return this.abertos().has(`${filial.codFilial}|${segmento.nome}`) || this.segmentoEmParte(filial, segmento);
   }
 
-  protected abrirCurso(codFilial: number, curso: Curso): void {
-    const chave = `${codFilial}|${curso.codCurso}`;
+  protected abrirSegmento(filial: FilialOpcao, segmento: SegmentoOpcao): void {
+    const chave = `${filial.codFilial}|${segmento.nome}`;
     const abertos = new Set(this.abertos());
-    if (this.aberto(codFilial, curso)) abertos.delete(chave);
+    if (this.aberto(filial, segmento)) abertos.delete(chave);
     else abertos.add(chave);
     this.abertos.set(abertos);
   }
 
-  /** "Todas as séries", "3 séries" ou "Ensino Médio e 2 séries". */
-  protected resumoDaFilial(codFilial: number): string {
-    const cursos = this.rascunho().get(codFilial);
+  /** "Todas as séries", "3 séries" ou "Anos Iniciais e 2 séries". */
+  protected resumoDaFilial(filial: FilialOpcao): string {
+    const cursos = this.rascunho().get(filial.codFilial);
     if (!cursos || cursos.size === 0) return 'Todas as séries';
-    return resumoDasSeries([...cursos.entries()], this.opcoes().cursos);
+    return resumoDasSeries(filial, cursos, this.foraDaLista(filial).length);
   }
 
   /** "2 unidades · todas as séries" (na lista da esquerda). */
@@ -341,6 +377,8 @@ export class FiliaisSeriesComponent {
       await this.recarregarColaboradores();
     } finally {
       this.gravando.set(null);
+      // Gravou (mesmo que em parte) a de quem está logado: as outras telas passam a valer a nova.
+      void this.escopoDoUsuario.aposGravar(atual.codUsuario);
     }
   }
 
@@ -369,6 +407,8 @@ export class FiliaisSeriesComponent {
       await this.recarregarColaboradores();
     } finally {
       this.gravando.set(null);
+      // Gravou (mesmo que em parte) a de quem está logado: as outras telas passam a valer a nova.
+      void this.escopoDoUsuario.aposGravar(atual.codUsuario);
     }
   }
 
@@ -396,12 +436,83 @@ function mesmo(a: string, b: string): boolean {
   return a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
 }
 
-/** "Ensino Médio", "3 séries", "Ensino Médio e 2 séries". */
-export function resumoDasSeries(cursos: [string, SeriesDoCurso][], opcoes: readonly Curso[]): string {
-  const inteiros = cursos.filter(([, s]) => s === 'todas').map(([cod]) => opcoes.find((c) => c.codCurso === cod)?.nome ?? `Curso ${cod}`);
-  const series = cursos.reduce((total, [, s]) => total + (s === 'todas' ? 0 : s.size), 0);
-  const partes = [...inteiros];
-  if (series > 0) partes.push(series === 1 ? '1 série' : `${series} séries`);
+/** Uma série gravada que a consulta não traz para a unidade; `codHabilitacao` null = o curso inteiro. */
+export interface SerieForaDaLista {
+  codCurso: string;
+  codHabilitacao: string | null;
+  nome: string;
+}
+
+/** A série está marcada: o curso inteiro ou ela no conjunto do curso. */
+export function serieMarcada(cursos: ReadonlyMap<string, SeriesDoCurso> | undefined, serie: SerieOpcao): boolean {
+  const marcadas = cursos?.get(serie.codCurso);
+  return marcadas === 'todas' || !!marcadas?.has(serie.codHabilitacao);
+}
+
+/**
+ * Marca ou desmarca séries da unidade. Um curso com todas as séries que a unidade tem dele marcadas vira o
+ * curso inteiro (uma linha só no RM, em vez de uma por série); desmarcar uma série de um curso inteiro deixa
+ * as outras dele que a unidade tem.
+ */
+export function marcarSeries(
+  cursos: Map<string, SeriesDoCurso>,
+  filial: FilialOpcao,
+  series: readonly SerieOpcao[],
+  marcar: boolean,
+): void {
+  const daUnidade = filial.segmentos.flatMap((s) => s.series);
+  for (const codCurso of new Set(series.map((s) => s.codCurso))) {
+    const todas = daUnidade.filter((s) => s.codCurso === codCurso).map((s) => s.codHabilitacao);
+    const atual = cursos.get(codCurso);
+    const marcadas = new Set(atual === 'todas' ? todas : (atual ?? []));
+    for (const serie of series.filter((s) => s.codCurso === codCurso)) {
+      if (marcar) marcadas.add(serie.codHabilitacao);
+      else marcadas.delete(serie.codHabilitacao);
+    }
+    if (marcadas.size === 0) cursos.delete(codCurso);
+    else if (todas.length > 0 && todas.every((h) => marcadas.has(h))) cursos.set(codCurso, 'todas');
+    else cursos.set(codCurso, marcadas);
+  }
+}
+
+/** O que está marcado na unidade e a consulta não traz para ela (para mostrar à parte e dar para tirar). */
+export function seriesForaDaLista(
+  filial: FilialOpcao,
+  cursos: ReadonlyMap<string, SeriesDoCurso> | undefined,
+  gravadas: readonly SerieEscopo[] = [],
+): SerieForaDaLista[] {
+  if (!cursos) return [];
+  const daUnidade = filial.segmentos.flatMap((s) => s.series);
+  const nomeDe = (codCurso: string, codHabilitacao: string | null): string => {
+    const gravada = gravadas.find((g) => g.codCurso === codCurso && (g.codHabilitacao ?? null) === codHabilitacao);
+    const curso = gravada?.curso || `Curso ${codCurso}`;
+    return codHabilitacao === null ? `${curso} (todas as séries)` : `${curso} · ${gravada?.serie || `série ${codHabilitacao}`}`;
+  };
+  const fora: SerieForaDaLista[] = [];
+  for (const [codCurso, marcadas] of cursos) {
+    if (marcadas === 'todas') {
+      if (!daUnidade.some((s) => s.codCurso === codCurso)) fora.push({ codCurso, codHabilitacao: null, nome: nomeDe(codCurso, null) });
+      continue;
+    }
+    for (const codHabilitacao of marcadas) {
+      if (!daUnidade.some((s) => s.codCurso === codCurso && s.codHabilitacao === codHabilitacao))
+        fora.push({ codCurso, codHabilitacao, nome: nomeDe(codCurso, codHabilitacao) });
+    }
+  }
+  return fora;
+}
+
+/** "Anos Iniciais", "3 séries", "Educação Infantil, Ensino Médio e 2 séries": segmentos inteiros pelo nome, o resto pela quantidade. */
+export function resumoDasSeries(filial: FilialOpcao, cursos: ReadonlyMap<string, SeriesDoCurso>, foraDaLista = 0): string {
+  const partes: string[] = [];
+  let soltas = foraDaLista;
+  for (const segmento of filial.segmentos) {
+    const marcadas = segmento.series.filter((s) => serieMarcada(cursos, s)).length;
+    if (marcadas === 0) continue;
+    if (marcadas === segmento.series.length) partes.push(segmento.nome);
+    else soltas += marcadas;
+  }
+  if (soltas > 0) partes.push(soltas === 1 ? '1 série' : `${soltas} séries`);
   return partes.length <= 1 ? (partes[0] ?? '') : `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}`;
 }
 

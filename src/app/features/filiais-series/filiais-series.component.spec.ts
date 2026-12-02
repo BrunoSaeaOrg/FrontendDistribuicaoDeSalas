@@ -2,32 +2,38 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { environment } from '../../../environments/environment';
-import { ColaboradorEscopo, OpcoesEscopo } from '../../core/services/escopo.service';
+import { ColaboradorEscopo, FilialOpcao, OpcoesEscopo, SerieOpcao } from '../../core/services/escopo.service';
+import { EscopoDoUsuarioService } from '../../core/services/escopo-do-usuario.service';
 import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { ToastService } from '../../core/services/toast.service';
 import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dialog.service';
-import { FiliaisSeriesComponent, filiaisDo, rascunhoDe, resumoDasSeries } from './filiais-series.component';
+import {
+  FiliaisSeriesComponent,
+  SeriesDoCurso,
+  filiaisDo,
+  marcarSeries,
+  rascunhoDe,
+  resumoDasSeries,
+  seriesForaDaLista,
+} from './filiais-series.component';
 
 const API = `${environment.apiUrl}/escopo`;
 
-const OPCOES: OpcoesEscopo = {
-  filiais: [
-    { codFilial: 2, nome: 'CASJ - UNIDADE I' },
-    { codFilial: 3, nome: 'LICEU' },
-  ],
-  cursos: [
-    {
-      codCurso: '2',
-      nome: 'Ensino Fundamental',
-      series: [
-        { codHabilitacao: '1', nome: '1º Ano' },
-        { codHabilitacao: '2', nome: '2º Ano' },
-        { codHabilitacao: '3', nome: '3º Ano' },
-      ],
-    },
-    { codCurso: '3', nome: 'Ensino Médio', series: [{ codHabilitacao: '1', nome: '1ª Série' }] },
+const serie = (codCurso: string, codHabilitacao: string, nome: string): SerieOpcao => ({ codCurso, codHabilitacao, nome });
+
+/** Como a API.PERM.SERIES: o Fundamental (curso 2) com séries em dois segmentos. */
+const CASJ: FilialOpcao = {
+  codFilial: 2,
+  nome: 'CASJ - UNIDADE I',
+  segmentos: [
+    { nome: 'Anos Iniciais', series: [serie('2', '1', '1º Ano'), serie('2', '2', '2º Ano')] },
+    { nome: 'Anos Finais', series: [serie('2', '6', '6º Ano')] },
   ],
 };
+const LICEU: FilialOpcao = { codFilial: 3, nome: 'LICEU', segmentos: [{ nome: 'Ensino Médio', series: [serie('3', '1', '1ª Série')] }] };
+const OPCOES: OpcoesEscopo = { filiais: [CASJ, LICEU] };
+const [PRIMEIRO, SEGUNDO] = CASJ.segmentos[0].series;
+const SEXTO = CASJ.segmentos[1].series[0];
 
 const JOAO: ColaboradorEscopo = {
   codUsuario: 'joao',
@@ -49,9 +55,35 @@ describe('Filiais e séries: rascunho', () => {
     expect(filiaisDo(r)).toEqual([{ codFilial: 2, series: [{ codCurso: '2', codHabilitacao: null }] }]);
   });
 
-  it('resumo: cursos inteiros pelo nome e as séries soltas pela quantidade', () => {
-    expect(resumoDasSeries([['3', 'todas'], ['2', new Set(['1', '2'])]], OPCOES.cursos)).toBe('Ensino Médio e 2 séries');
-    expect(resumoDasSeries([['2', new Set(['1'])]], OPCOES.cursos)).toBe('1 série');
+  it('resumo: segmentos inteiros pelo nome e as séries soltas pela quantidade', () => {
+    const cursos = (...pares: [string, SeriesDoCurso][]) => new Map(pares);
+    expect(resumoDasSeries(CASJ, cursos(['2', new Set(['1', '2'])]))).toBe('Anos Iniciais');
+    expect(resumoDasSeries(CASJ, cursos(['2', 'todas']))).toBe('Anos Iniciais e Anos Finais');
+    expect(resumoDasSeries(CASJ, cursos(['2', new Set(['1', '6'])]))).toBe('Anos Finais e 1 série');
+    expect(resumoDasSeries(CASJ, cursos(['2', new Set(['1'])]), 1)).toBe('2 séries');
+  });
+
+  it('o Fundamental em dois segmentos: marcar os dois vira o curso inteiro; tirar uma série volta às outras', () => {
+    const cursos = new Map<string, SeriesDoCurso>();
+    marcarSeries(cursos, CASJ, CASJ.segmentos[0].series, true);
+    expect(cursos.get('2')).toEqual(new Set(['1', '2']));
+    marcarSeries(cursos, CASJ, CASJ.segmentos[1].series, true);
+    expect(cursos.get('2')).toBe('todas');
+    marcarSeries(cursos, CASJ, [SEGUNDO], false);
+    expect(cursos.get('2')).toEqual(new Set(['1', '6']));
+    marcarSeries(cursos, CASJ, [PRIMEIRO, SEXTO], false);
+    expect(cursos.has('2')).toBe(false);
+  });
+
+  it('o que está gravado e a consulta não traz para a unidade fica à parte, com o nome gravado', () => {
+    const cursos = new Map<string, SeriesDoCurso>([
+      ['2', new Set(['1', '9'])],
+      ['11', 'todas'],
+    ]);
+    expect(
+      seriesForaDaLista(CASJ, cursos, [{ codCurso: '11', codHabilitacao: null, curso: 'Educação Infantil' }]).map((s) => s.nome),
+    ).toEqual(['Curso 2 · série 9', 'Educação Infantil (todas as séries)']);
+    expect(seriesForaDaLista(CASJ, new Map([['2', 'todas']]))).toEqual([]);
   });
 });
 
@@ -60,6 +92,7 @@ describe('FiliaisSeriesComponent', () => {
   let http: HttpTestingController;
   let podeAlterar: boolean;
   let toast: { success: ReturnType<typeof vi.fn>; danger: ReturnType<typeof vi.fn> };
+  const escopoDoUsuario = { aposGravar: vi.fn(async () => undefined) };
   const tela = () => fixture.componentInstance as any;
   const el = () => fixture.nativeElement as HTMLElement;
 
@@ -75,6 +108,7 @@ describe('FiliaisSeriesComponent', () => {
         },
         { provide: ToastService, useValue: toast },
         { provide: ConfirmDialogService, useValue: { confirm: vi.fn(async () => true) } },
+        { provide: EscopoDoUsuarioService, useValue: escopoDoUsuario },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -89,6 +123,7 @@ describe('FiliaisSeriesComponent', () => {
   beforeEach(() => {
     podeAlterar = true;
     toast = { success: vi.fn(), danger: vi.fn() };
+    escopoDoUsuario.aposGravar.mockClear();
   });
 
   afterEach(() => http.verify());
@@ -111,7 +146,7 @@ describe('FiliaisSeriesComponent', () => {
     expect(tela().mudou()).toBe(false);
 
     // Tira o 2º ano da unidade 2 e põe o LICEU inteiro.
-    tela().marcarSerie(2, OPCOES.cursos[0], '2', false);
+    tela().marcarSerie(CASJ, SEGUNDO, false);
     tela().marcarFilial(3, true);
     expect(tela().mudou()).toBe(true);
 
@@ -129,21 +164,63 @@ describe('FiliaisSeriesComponent', () => {
 
     expect(tela().mudou()).toBe(false);
     expect(toast.success).toHaveBeenCalled();
+    // Se for a de quem está logado, as outras telas passam a valer a nova (o serviço confere).
+    expect(escopoDoUsuario.aposGravar).toHaveBeenCalledWith('joao');
   });
 
   it('desmarcar uma série de um curso inteiro deixa as outras; marcar todas volta a ser o curso inteiro', async () => {
     await abrir([{ codUsuario: 'joao', nome: 'JOÃO', filiais: [{ codFilial: 2, series: [{ codCurso: '2', codHabilitacao: null }] }] }]);
     await tela().escolher('joao');
-    const fundamental = OPCOES.cursos[0];
+    const [iniciais, finais] = CASJ.segmentos;
+    expect(tela().segmentoInteiro(CASJ, iniciais)).toBe(true);
+    expect(tela().segmentoInteiro(CASJ, finais)).toBe(true);
 
-    tela().marcarSerie(2, fundamental, '3', false);
-    expect(tela().cursoInteiro(2, fundamental)).toBe(false);
-    expect(tela().cursoEmParte(2, fundamental)).toBe(true);
+    tela().marcarSerie(CASJ, SEXTO, false);
+    expect(tela().segmentoInteiro(CASJ, finais)).toBe(false);
+    expect(tela().segmentoInteiro(CASJ, iniciais)).toBe(true);
     expect(filiaisDo(tela().rascunho())[0].series.map((s) => s.codHabilitacao)).toEqual(['1', '2']);
 
-    tela().marcarSerie(2, fundamental, '3', true);
-    expect(tela().cursoInteiro(2, fundamental)).toBe(true);
+    tela().marcarSegmento(CASJ, finais, true);
     expect(tela().mudou()).toBe(false);
+  });
+
+  it('mostra cada unidade da consulta com os segmentos dela', async () => {
+    await abrir();
+    await tela().escolher('joao');
+    fixture.detectChanges();
+    const texto = (e: Element | null) => e?.textContent?.replace(/\s+/g, ' ').trim();
+    expect([...el().querySelectorAll('.fs-filial-linha saea-checkbox')].map(texto)).toEqual(['CASJ - UNIDADE I', 'LICEU']);
+    const casj = el().querySelector('.fs-filial--marcada')!;
+    expect([...casj.querySelectorAll('.fs-curso-linha saea-checkbox')].map(texto)).toEqual(['Anos Iniciais', 'Anos Finais']);
+    expect(texto(casj.querySelector('.fs-filial-resumo'))).toBe('Anos Iniciais');
+    expect(casj.querySelector('.fs-fora-titulo')).toBeNull();
+  });
+
+  it('unidade e série gravadas fora da consulta aparecem à parte e dá para tirar', async () => {
+    await abrir([
+      {
+        codUsuario: 'joao',
+        nome: 'JOÃO',
+        filiais: [
+          { codFilial: 2, series: [{ codCurso: '2', codHabilitacao: '1' }, { codCurso: '11', codHabilitacao: null, curso: 'Educação Infantil' }] },
+          { codFilial: 9, series: [] },
+        ],
+      },
+    ]);
+    await tela().escolher('joao');
+    fixture.detectChanges();
+    const texto = (e: Element | null) => e?.textContent?.replace(/\s+/g, ' ').trim();
+    expect([...el().querySelectorAll('.fs-filial-linha saea-checkbox')].map(texto)).toEqual(['CASJ - UNIDADE I', 'LICEU', 'Filial 9']);
+    expect(texto(el().querySelector('.fs-fora-titulo'))).toBe('Gravadas, mas fora da lista desta unidade no RM');
+    expect([...el().querySelectorAll('.fs-curso--fora saea-checkbox')].map(texto)).toEqual(['Educação Infantil (todas as séries)']);
+    expect(texto(el().querySelector('.fs-sem-series'))).toContain('vale para a unidade inteira');
+
+    const [fora] = tela().foraDaLista(CASJ);
+    tela().tirarForaDaLista(2, fora, false);
+    tela().marcarFilial(9, false);
+    fixture.detectChanges();
+    expect(el().querySelector('.fs-curso--fora')).toBeNull();
+    expect(filiaisDo(tela().rascunho())).toEqual([{ codFilial: 2, series: [{ codCurso: '2', codHabilitacao: '1' }] }]);
   });
 
   it('busca outro colaborador pelo login e grava a primeira restrição dele', async () => {
@@ -195,6 +272,7 @@ describe('FiliaisSeriesComponent', () => {
 
     expect(tela().colaboradores()).toEqual([]);
     expect(tela().temRestricaoGravada()).toBe(false);
+    expect(escopoDoUsuario.aposGravar).toHaveBeenCalledWith('joao');
   });
 
   it('só com Ver: sem a busca nem os botões de gravar, e as caixas travadas', async () => {
@@ -220,6 +298,7 @@ describe('FiliaisSeriesComponent', () => {
         { provide: MinhasPermissoesService, useValue: { pode: () => true, podeVerPermissoes: () => true } },
         { provide: ToastService, useValue: toast },
         { provide: ConfirmDialogService, useValue: { confirm: vi.fn(async () => true) } },
+        { provide: EscopoDoUsuarioService, useValue: escopoDoUsuario },
       ],
     });
     http = TestBed.inject(HttpTestingController);

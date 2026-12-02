@@ -93,7 +93,7 @@
           <div class="planta-turmas" [title]="turmasLabel()">
             <span class="planta-turmas-rotulo">Turmas neste turno:</span>
             @for (t of turmasDoTurno(); track t.nome) {
-              <span class="planta-turma-chip">{{ t.nome }}<span class="planta-turma-qtd">{{ t.alunos }}</span></span>
+              <span class="planta-turma-chip">{{ t.nome }}@if (t.alunos !== null) {<span class="planta-turma-qtd">{{ t.alunos }}</span>}</span>
             } @empty {
               <span class="planta-turmas-vazio">Nenhuma turma vinculada neste turno</span>
             }

@@ -13,6 +13,7 @@ import { ROTA_DO_ESCOPO } from './core/services/escopo.service';
 import { environment } from '../environments/environment';
 import { authInterceptor } from './core/auth/auth.interceptor';
 import { AlunosEnturmacaoService } from './core/services/alunos-enturmacao.service';
+import { EscopoDoUsuarioService } from './core/services/escopo-do-usuario.service';
 import { API_PERMISSOES, MinhasPermissoesService } from './core/services/minhas-permissoes.service';
 import { PreferenciasService } from './core/services/preferencias.service';
 import { routes } from './app.routes';
@@ -52,6 +53,8 @@ export const appConfig: ApplicationConfig = {
     // Layout e tema do colaborador (e o login sempre claro) já na primeira tela.
     provideAppInitializer(() => {
       inject(PreferenciasService);
+      // Restrição "Filiais e séries" mudou: a próxima tela aberta carrega do zero (sem precisar de F5).
+      inject(EscopoDoUsuarioService);
       // Os alunos da última unidade aberta na enturmação começam a ser lidos ao entrar: a tela já os encontra prontos.
       if (environment.telaVincularAlunos) inject(AlunosEnturmacaoService);
     }),

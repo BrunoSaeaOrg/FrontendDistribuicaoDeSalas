@@ -34,10 +34,29 @@ export interface ColaboradorEscopo {
   filiais: FilialEscopo[];
 }
 
-/** As unidades e os cursos com as séries que dá para marcar (os mesmos da tela de Permissões). */
+/** Uma série para marcar: curso + habilitação (o que é gravado) e o nome ("3º Ano"). */
+export interface SerieOpcao {
+  codCurso: string;
+  codHabilitacao: string;
+  nome: string;
+}
+
+/** Um segmento da unidade ("Anos Iniciais"). O Fundamental tem séries em dois: Anos Iniciais e Anos Finais. */
+export interface SegmentoOpcao {
+  nome: string;
+  series: SerieOpcao[];
+}
+
+/** Uma unidade com os segmentos e as séries que ela tem. */
+export interface FilialOpcao {
+  codFilial: number;
+  nome: string;
+  segmentos: SegmentoOpcao[];
+}
+
+/** O que dá para marcar (backend: consulta API.PERM.SERIES): só as unidades com séries, cada uma com as suas. */
 export interface OpcoesEscopo {
-  filiais: { codFilial: number; nome: string }[];
-  cursos: { codCurso: string; nome: string; series: { codHabilitacao: string; nome: string }[] }[];
+  filiais: FilialOpcao[];
 }
 
 export interface UsuarioRm {
@@ -54,9 +73,14 @@ export class EscopoService {
   }
 
   opcoes(): Observable<OpcoesEscopo> {
-    return this.http
-      .get<Partial<OpcoesEscopo>>(`${API_ESCOPO}/opcoes`)
-      .pipe(map((o) => ({ filiais: o.filiais ?? [], cursos: o.cursos ?? [] })));
+    return this.http.get<Partial<OpcoesEscopo>>(`${API_ESCOPO}/opcoes`).pipe(
+      map((o) => ({
+        filiais: (o.filiais ?? []).map((f) => ({
+          ...f,
+          segmentos: (f.segmentos ?? []).map((s) => ({ ...s, series: s.series ?? [] })),
+        })),
+      })),
+    );
   }
 
   /** Um usuário do RM pelo login ou CPF (o mesmo endpoint da tela de Permissões); null quando não existe. */

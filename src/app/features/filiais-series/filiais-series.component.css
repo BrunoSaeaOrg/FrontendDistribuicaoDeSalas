@@ -249,6 +249,23 @@
   padding: var(--sp-1) 0 var(--sp-2) var(--sp-6);
 }
 
+/* Séries gravadas que a consulta não traz para a unidade: um grupo à parte, em tom de aviso. */
+.fs-fora-titulo {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--saea-warning);
+}
+.fs-curso--fora .fs-series {
+  padding-left: 0;
+}
+.fs-sem-series {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--saea-ink-soft);
+}
+
 .fs-acoes {
   display: flex;
   flex-wrap: wrap;

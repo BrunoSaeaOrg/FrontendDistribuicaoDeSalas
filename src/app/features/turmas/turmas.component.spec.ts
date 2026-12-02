@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
 import { AuthService } from '../../core/auth/auth.service';
-import { ApiSalaDoAnoDto, ApiTurmaDto } from '../../core/models/ocupacao-api.model';
+import { ApiSalaDoAnoDto, ApiTurmaDto, ApiTurmaXSalaDto } from '../../core/models/ocupacao-api.model';
 import { OcupacaoApiService } from '../../core/services/ocupacao-api.service';
 import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.service';
 import { RegrasService } from '../../core/services/regras.service';
@@ -237,5 +237,65 @@ describe('TurmasComponent: turno indisponível', () => {
     expect(perigo).toHaveBeenCalledWith('Não foi possível gravar', 'O RM recusou.');
     expect(celula(tela, 'manha').motivoIndisponivel).toBeNull();
     expect([tela.dialogoMotivo(), tela.motivo(), tela.gravandoMotivo()]).toEqual([true, 'Pintura', null]);
+  });
+});
+
+describe('TurmasComponent: turmas de outra série (restrição "Filiais e séries")', () => {
+  /** Como o back manda: a de outra série com o código trocado pelo apelido e o nome "Outra série". */
+  const naSala = (codTurma: string, nome: string, alunos: number, foraDoEscopo = false): ApiTurmaXSalaDto => ({
+    ...sala(2, 'CASJ', '17'),
+    UNIDADE: 'CASJ',
+    ANOLETIVO: '2026',
+    IDPERLET: 222,
+    SEGMENTO: foraDoEscopo ? undefined : 'Anos Iniciais',
+    CODTURMA: codTurma,
+    TURMA: nome,
+    TURNO: 'Manhã',
+    OCUPACAO: alunos,
+    ...(foraDoEscopo ? { FORADOESCOPO: true } : {}),
+  });
+
+  function criar() {
+    TestBed.configureTestingModule({
+      imports: [TurmasComponent],
+      providers: [
+        {
+          provide: OcupacaoApiService,
+          useValue: {
+            getSalasDoAno: () => of([sala(2, 'CASJ', '17')]),
+            getTurmasXSalas: () =>
+              of([naSala('EF1A-M', '1º Ano A - Manhã', 20), naSala('OS1A2B3C4D-M', 'Outra série', 6, true), naSala('OS9F8E7D6C-M', 'Outra série', 4, true)]),
+            getTurmas: () => of([]),
+            getAnosLetivos: () => of([]),
+          },
+        },
+        { provide: AuthService, useValue: { currentUser: signal({ username: 'bruno' }) } },
+        { provide: RegrasService, useValue: { regrasDaFilial: () => ({ areaPorAluno: 1.5, pctMaximoUtilizacao: 90, permitirExcesso: false }), carregarFiliais: () => {} } },
+        permissoes,
+      ],
+    });
+    const fixture = TestBed.createComponent(TurmasComponent);
+    fixture.detectChanges();
+    return fixture;
+  }
+
+  it('mostra "Ocupada por outra série" num chip só, sem nome nem alunos, e a sala conta os alunos dela', () => {
+    const fixture = criar();
+    const tela = fixture.componentInstance;
+    const el = fixture.nativeElement as HTMLElement;
+    const manha = tela.rows()[0].cells.find((c) => c.turno === 'manha')!;
+
+    expect(manha.vinculadas.visiveis.map((c) => c.nome)).toEqual(['1º Ano A', 'Ocupada por outra série']);
+    expect(manha.alunos).toBe(30);
+
+    const fora = el.querySelector('.turmas-chip--fora')!;
+    expect(fora.textContent).toContain('Ocupada por outra série');
+    expect(fora.querySelector('.turmas-chip-alunos')).toBeNull();
+    expect(fora.querySelector('.turmas-chip-trava')).not.toBeNull();
+    expect(el.textContent).not.toContain('Outra série ·');
+    // O filtro de série não oferece "Outra série".
+    const series = tela.serieOptions().map((o) => o.label);
+    expect(series.length).toBeGreaterThan(1);
+    expect(series.some((s) => /outra/i.test(s))).toBe(false);
   });
 });

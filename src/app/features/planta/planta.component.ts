@@ -7,7 +7,7 @@ import { MinhasPermissoesService } from '../../core/services/minhas-permissoes.s
 import { RegrasService } from '../../core/services/regras.service';
 import { SalasService } from '../../core/services/salas.service';
 import { UiModeService } from '../../core/services/ui-mode.service';
-import { nomeDoAndar, Turno, unidadeNoFiltro } from '../../core/models';
+import { nomeDoAndar, Turno, turmasParaMostrar, unidadeNoFiltro } from '../../core/models';
 import { AlertComponent } from '../../shared/ui/alert/alert.component';
 import { BadgeComponent } from '../../shared/ui/badge/badge.component';
 import { ButtonComponent } from '../../shared/ui/button/button.component';
@@ -284,16 +284,21 @@ export class PlantaComponent {
   readonly turmasLabel = computed(() => {
     const sala = this.sala();
     if (!sala) return '';
-    return this.salasService
-      .turmasNoTurno(sala, this.turno())
-      .map((t) => `${t.nomeProprio} · ${t.alunos} alunos`)
+    return turmasParaMostrar(this.salasService.turmasNoTurno(sala, this.turno()))
+      .map((t) => (t.foraDoEscopo ? t.nomeProprio : `${t.nomeProprio} · ${t.alunos} alunos`))
       .join('; ');
   });
 
   /** As turmas do turno, cada uma numa etiqueta com quantos alunos tem. */
   readonly turmasDoTurno = computed(() => {
     const sala = this.sala();
-    return sala ? this.salasService.turmasNoTurno(sala, this.turno()).map((t) => ({ nome: t.nomeProprio, alunos: t.alunos })) : [];
+    // As de outra série (restrição "Filiais e séries"): um chip só, "Ocupada por outra série", sem os alunos.
+    return sala
+      ? turmasParaMostrar(this.salasService.turmasNoTurno(sala, this.turno())).map((t) => ({
+          nome: t.nomeProprio,
+          alunos: t.foraDoEscopo ? null : t.alunos,
+        }))
+      : [];
   });
 
   /** "Sala de aula · 1º andar · 42,13 m²". */

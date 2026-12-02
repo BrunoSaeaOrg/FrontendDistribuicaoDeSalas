@@ -152,7 +152,7 @@ export class SalasService {
     this._salas().forEach((s) =>
       (['manha', 'tarde'] as Turno[]).forEach((t) =>
         this.turmasNoTurno(s, t).forEach((turma) => {
-          if (turma.segmento) set.add(turma.segmento);
+          if (turma.segmento && !turma.foraDoEscopo) set.add(turma.segmento);
         }),
       ),
     );
@@ -167,7 +167,10 @@ export class SalasService {
     const set = new Set<string>();
     this._salas().forEach((s) =>
       (['manha', 'tarde'] as Turno[]).forEach((t) =>
-        this.turmasNoTurno(s, t).forEach((turma) => set.add(this.serieFromNome(turma.nome))),
+        // As de outra série (restrição "Filiais e séries") vêm sem o nome de verdade: não dizem a série.
+        this.turmasNoTurno(s, t)
+          .filter((turma) => !turma.foraDoEscopo)
+          .forEach((turma) => set.add(this.serieFromNome(turma.nome))),
       ),
     );
     this._turmasLivres().forEach((t) => set.add(this.serieFromNome(t.nome)));

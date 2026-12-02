@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
-import { nomeDoAndar, Turno, unidadeNoFiltro } from '../../core/models';
+import { nomeDoAndar, Turno, turmasParaMostrar, unidadeNoFiltro } from '../../core/models';
 import { SalasService } from '../../core/services/salas.service';
 import type { BadgeTone } from '../../shared/ui/badge/badge.component';
 import { CardComponent } from '../../shared/ui/card/card.component';
@@ -161,8 +161,11 @@ export class PainelComponent {
       const porTurno = TURNOS.map((t) => {
         const turmas = this.salasService.turmasNoTurno(s, t);
         const motivo = this.salasService.motivoIndisponivel(s, t);
-        // Mais de uma turma no turno: uma por linha na dica; indisponível, o motivo antes.
-        const dicaTurmas = turmas.length ? turmas.map((x) => `${x.nome} · ${x.alunos} alunos`).join('\n') : '';
+        // Mais de uma turma no turno: uma por linha na dica; indisponível, o motivo antes. As de outra série
+        // (restrição "Filiais e séries") viram uma linha só, "Ocupada por outra série", sem nome nem alunos.
+        const dicaTurmas = turmasParaMostrar(turmas)
+          .map((x) => (x.foraDoEscopo ? x.nome : `${x.nome} · ${x.alunos} alunos`))
+          .join('\n');
         const dica = [motivo ? `Indisponível: ${motivo}` : '', dicaTurmas].filter(Boolean).join('\n') || 'Livre';
         return { turno: t, turmas, motivo, dica };
       });
