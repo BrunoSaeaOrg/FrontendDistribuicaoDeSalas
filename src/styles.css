@@ -138,8 +138,13 @@ html {
   flex-direction: column;
 }
 
+/*
+ * O painel da aba (Telas / Unidades e séries) também cresce: é ele quem segura os grupos. Sem isso a
+ * área dos grupos ficava só com o min-height (180px, quase duas telas) mesmo com a página sobrando.
+ */
 .saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__content,
-.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__access {
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__access,
+.saea-main:not(.saea-main--mobile) > saea-permissions-page .saea-permissions__panel {
   flex: 1 0 auto;
 }
 

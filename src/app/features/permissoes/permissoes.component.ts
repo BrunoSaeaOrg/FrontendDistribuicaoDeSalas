@@ -4,7 +4,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, Routes } from '@angular/router';
 import {
   SaeaAlertComponent,
-  SaeaBadgeComponent,
   SaeaButtonComponent,
   SaeaCardComponent,
   SaeaCheckboxComponent,
@@ -13,7 +12,6 @@ import {
   SaeaDialogMetaDirective,
   SaeaEmptyStateComponent,
   SaeaInputComponent,
-  SaeaSelectComponent,
   SaeaSelectOption,
   SaeaSkeletonComponent,
   SaeaSpinnerComponent,
@@ -30,6 +28,7 @@ import {
   mensagemDoErro,
 } from '../../core/services/escopo.service';
 import { ToastService } from '../../core/services/toast.service';
+import { SaeaSearchSelectComponent } from '../../shared/ui/search-select/search-select.component';
 import { SEM_RESTRICAO, UnidadesSalvas, UnidadesSeriesComponent, UsuarioDoPainel } from './unidades-series/unidades-series.component';
 import {
   SAEA_ACCESS_TYPES,
@@ -100,7 +99,7 @@ interface Row {
    * null = há regras, mas elas não formam um nível (nenhum botão marcado).
    */
   shown: Level | null;
-  /** Nenhuma regra na tela: o botão marcado é o padrão, mais claro. */
+  /** Nenhuma regra na tela: o botão marcado é o padrão (mesmo visual; o resumo do grupo diz "(padrão)"). */
   byDefault: boolean;
   /** O retorno da última gravação da tela, enquanto não some. */
   feedback: Feedback | null;
@@ -112,7 +111,7 @@ interface Row {
 /** O retorno de uma gravação na linha da tela: um destaque e um selo que somem sozinhos. */
 interface Feedback {
   ok: boolean;
-  /** O texto do selo: "Salvo", "Voltou ao padrão" ou "Não salvou". */
+  /** O texto do selo: "Salvo" ou "Não salvou". */
   text: string;
   /** A cor do destaque: o nível que ficou marcado, ou 'error'. */
   tone: Level | 'error';
@@ -153,20 +152,20 @@ interface ScopeEdit {
  * - Ver: Ver permitido, os outros três negados;
  * - Editar: os quatro permitidos (lendo, Ver + Alterar já conta como Editar).
  *
- * Clicar de novo no nível marcado tira as regras da tela (sem regra). Com `restrictions` ligado, as
+ * Clicar no nível que já está marcado não faz nada. Com `restrictions` ligado, as
  * telas com Ver ou Editar podem valer só em algumas filiais e cursos.
  *
  * **Cópia da tela da lib** (`SaeaPermissionsPageComponent` da @sistemas-saea/saea-design-system 0.9.2),
  * para mudar só neste app, sem mexer na lib. As diferenças:
  * - tela sem regra gravada vem marcada no nível que vale por padrão (`nivelPadrao`: Editar; Permissões,
- *   Ocultar), mais claro que uma regra gravada, e o resumo do grupo conta essas telas como "Editar (padrão)".
- *   Clicar no padrão grava a regra;
- * - cada gravação dá retorno na linha: um destaque na cor do nível que apaga sozinho e o selo "Salvo",
- *   "Voltou ao padrão" ou "Não salvou", anunciado ao leitor de tela; o "Todas:" do grupo também dá um toast.
+ *   Ocultar), com o mesmo visual de uma regra gravada; só o resumo do grupo conta essas telas como
+ *   "Editar (padrão)". Não há "voltar ao padrão": clicar no nível marcado não faz nada;
+ * - cada gravação dá retorno na linha: um destaque na cor do nível que apaga sozinho e o selo "Salvo"
+ *   ou "Não salvou", anunciado ao leitor de tela; o "Todas:" do grupo também dá um toast.
  * - sem o aviso "Você pode ver as permissões, mas não alterá-las" (quem só vê tem os botões desativados).
  * - no cartão Usuário, a Unidade antes do Usuário: escolhida a unidade, o select traz todos os usuários
  *   dela (funcionários, pela consulta API.PERM.USUFIL), com o cargo; sem unidade, quem já tem regra.
- * - a faixa de quem mostra o resumo ("8 de 10 telas", "Vê só 2 unidades"), e o usuário tem duas abas: Telas
+ * - de quem é o acesso aparece no cabeçalho do primeiro grupo (sem faixa própria), e o usuário tem duas abas: Telas
  *   (os níveis de sempre, cada clique grava) e Unidades e séries (a antiga tela Filiais e séries, que grava
  *   pelo "Salvar unidades"; ver `UnidadesSeriesComponent`). Perfil do RM só tem as telas.
  * O botão "Onde vale" (restrição por filial e curso) está desligado no app.config (`restrictions: false`).
@@ -188,7 +187,6 @@ interface ScopeEdit {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SaeaAlertComponent,
-    SaeaBadgeComponent,
     SaeaButtonComponent,
     SaeaCardComponent,
     SaeaCheckboxComponent,
@@ -197,7 +195,7 @@ interface ScopeEdit {
     SaeaDialogMetaDirective,
     SaeaEmptyStateComponent,
     SaeaInputComponent,
-    SaeaSelectComponent,
+    SaeaSearchSelectComponent,
     SaeaSkeletonComponent,
     SaeaSpinnerComponent,
     SaeaTabsComponent,
@@ -264,9 +262,9 @@ interface ScopeEdit {
                   <h4 class="saea-permissions__picker-title" id="saea-permissions-picker-profile">
                     <span class="material-icons" aria-hidden="true">badge</span> Perfil do RM
                   </h4>
-                  <div class="saea-permissions__picker-fields">
+                  <div class="saea-permissions__picker-fields saea-permissions__picker-fields--profile">
                     @if (bySystem) {
-                      <saea-select
+                      <saea-search-select
                         class="saea-permissions__system"
                         label="Sistema do RM"
                         icon="apps"
@@ -276,7 +274,7 @@ interface ScopeEdit {
                         (valueChange)="selectSystem($event)"
                       />
                     }
-                    <saea-select
+                    <saea-search-select
                       class="saea-permissions__profile"
                       label="Perfil"
                       icon="badge"
@@ -306,7 +304,7 @@ interface ScopeEdit {
                 </h4>
                 <!-- A unidade antes do usuário: escolhida, o select traz todos os usuários dela. -->
                 <div class="saea-permissions__picker-fields saea-permissions__picker-fields--user">
-                  <saea-select
+                  <saea-search-select
                     class="saea-permissions__unit"
                     label="Unidade"
                     icon="apartment"
@@ -316,7 +314,7 @@ interface ScopeEdit {
                     [value]="unidadeValor()"
                     (valueChange)="escolherUnidade($event)"
                   />
-                  <saea-select
+                  <saea-search-select
                     class="saea-permissions__subject"
                     label="Usuário"
                     icon="person"
@@ -376,27 +374,6 @@ interface ScopeEdit {
             } @else {
               @let doUsuario = selected()!.kind === 'user';
               <section class="saea-permissions__access" [attr.aria-label]="'Acesso de ' + subjectLabel(selected()!)">
-                <!-- De quem é o acesso que aparece embaixo, e o resumo das duas partes. -->
-                <div class="saea-permissions__who-bar">
-                  <h3 class="saea-permissions__who">
-                    <!-- &ngsp;: um espaço de verdade entre as partes, para o leitor de tela e para quem copia. -->
-                    <span class="saea-permissions__who-kind">{{ selected()!.kind === 'profile' ? 'Perfil do RM' : 'Usuário' }}</span>&ngsp;
-                    <span class="saea-permissions__who-name">{{ selected()!.nome }}</span>&ngsp;
-                    <span class="saea-permissions__who-extra">{{ subjectExtra(selected()!) }}</span>
-                  </h3>
-                  <span class="saea-permissions__chips">
-                    <saea-badge tone="info">{{ resumoDasTelas() }}</saea-badge>
-                    @if (doUsuario && escopoEstado() === 'ready') {
-                      @let unidades = unidadesGravadas().length;
-                      @if (unidades > 0) {
-                        <saea-badge tone="warning">Vê só {{ unidades }} {{ unidades === 1 ? 'unidade' : 'unidades' }}</saea-badge>
-                      } @else {
-                        <saea-badge tone="success">Vê todas as unidades</saea-badge>
-                      }
-                    }
-                  </span>
-                </div>
-
                 <!-- Usuário: Telas e Unidades e séries. Os dois painéis ficam montados: trocar de aba não perde o rascunho. -->
                 @if (doUsuario) {
                   <saea-tabs
@@ -420,14 +397,10 @@ interface ScopeEdit {
                     <strong>Ver</strong> consulta sem alterar · <strong>Editar</strong> consulta e altera ·
                     <strong>Ocultar</strong> não aparece no menu
                   </p>
-                  <p class="saea-permissions__legend">
-                    Marcado mais claro é o <strong>padrão</strong>, sem regra gravada: todo usuário já edita as telas (Permissões
-                    fica oculta). Clique nele para gravar a regra.
-                  </p>
                 </div>
 
                 <div class="saea-permissions__groups">
-                  @for (group of groups(); track group.name) {
+                  @for (group of groups(); track group.name; let primeiro = $first) {
                     <section class="saea-permissions__group" [attr.aria-label]="group.name">
                       <header class="saea-permissions__group-head">
                         <span class="saea-permissions__group-title">
@@ -458,11 +431,23 @@ interface ScopeEdit {
                           @for (item of groupSummary(group); track item.key) {
                             <span class="saea-permissions__pill" [attr.data-level]="item.key">{{ item.count }} {{ item.label }}</span>
                           }
+                          <!--
+                            De quem é o acesso (antes numa faixa própria, acima das abas): no primeiro grupo, na linha
+                            do resumo, à esquerda. &ngsp;: um espaço de verdade entre as partes, para o leitor de tela.
+                          -->
+                          @if (primeiro) {
+                            <span class="saea-permissions__who" [attr.title]="subjectLabel(selected()!)">
+                              <span class="saea-permissions__who-kind">{{ doUsuario ? 'Usuário' : 'Perfil do RM' }}</span>&ngsp;
+                              <span class="saea-permissions__who-name">{{ selected()!.nome }}</span>&ngsp;
+                              <span class="saea-permissions__who-extra">{{ subjectExtra(selected()!) }}</span>
+                            </span>
+                          }
                         </span>
                       </header>
                       <ul class="saea-permissions__rows" role="list">
                         @for (row of group.rows; track row.screen.id) {
-                          <li class="saea-permissions__row">
+                          <!-- data-padrao: sem regra gravada (mesmo visual; o resumo do grupo conta como "(padrão)"). -->
+                          <li class="saea-permissions__row" [attr.data-padrao]="row.byDefault ? '' : null">
                             <!-- O retorno da gravação: um destaque na cor do nível que some sozinho (atrás do conteúdo). -->
                             @for (f of feedbackOf(row); track f.seq) {
                               <span class="saea-permissions__flash" [attr.data-tone]="f.tone" aria-hidden="true"></span>
@@ -513,11 +498,9 @@ interface ScopeEdit {
                                   type="button"
                                   class="saea-permissions__level"
                                   [class.saea-permissions__level--active]="row.shown === option.level"
-                                  [class.saea-permissions__level--padrao]="row.byDefault && row.shown === option.level"
                                   [attr.data-level]="option.level"
                                   [attr.aria-pressed]="row.shown === option.level"
                                   [disabled]="!access().canEdit || row.saving"
-                                  [attr.title]="levelTitle(row, option.level)"
                                   (click)="choose(row, option.level)"
                                 >
                                   {{ option.label }}
@@ -687,10 +670,11 @@ interface ScopeEdit {
     .saea-permissions__picker {
       display: flex;
       flex-direction: column;
-      gap: var(--sp-3);
+      gap: var(--sp-2);
       min-width: 0;
       container-type: inline-size;
-      padding: var(--sp-4);
+      /* Enxuto em altura: a faixa de cima não pode tirar espaço da lista de telas embaixo. */
+      padding: var(--sp-3) var(--sp-4);
       border: 1px solid var(--saea-border);
       border-radius: var(--radius-sm);
       background: var(--saea-surface);
@@ -728,9 +712,25 @@ interface ScopeEdit {
       align-items: start;
       gap: var(--sp-3);
     }
+    /*
+     * Sistema e Perfil lado a lado: um embaixo do outro, o cartão do perfil ficava com o dobro da altura e
+     * puxava o do usuário junto. O nome longo do sistema corta com "…" (a pesquisa acha do mesmo jeito).
+     */
+    .saea-permissions__picker-fields--profile {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    }
+    /* Sem o select de sistema o Perfil fica sozinho: ocupa a linha toda. */
+    .saea-permissions__picker-fields--profile > :only-child {
+      grid-column: 1 / -1;
+    }
     /* Unidade, Usuário e o login ou CPF lado a lado; no cartão estreito, um embaixo do outro. */
     .saea-permissions__picker-fields--user {
       grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+    }
+    @container (max-width: 380px) {
+      .saea-permissions__picker-fields--profile {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
     @container (max-width: 680px) {
       .saea-permissions__picker-fields--user {
@@ -794,32 +794,16 @@ interface ScopeEdit {
       align-items: flex-start;
       gap: var(--sp-3);
     }
-    /* A faixa de quem: "PERFIL DO RM  Coordenação  TOTVS Educacional", com o resumo à direita. */
-    .saea-permissions__who-bar {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: var(--sp-2) var(--sp-4);
-      padding: var(--sp-3) var(--sp-4);
-      border-radius: var(--radius-sm);
-      background: color-mix(in srgb, var(--saea-primary-strong) 10%, var(--saea-surface));
-    }
-    .saea-permissions__chips {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--sp-2);
-    }
+    /* De quem é o acesso, no primeiro grupo: "USUÁRIO  Nome  login", na linha do resumo, à esquerda, logo depois dele. */
     .saea-permissions__who {
-      display: flex;
+      display: inline-flex;
       flex-wrap: wrap;
       align-items: baseline;
-      gap: var(--sp-1) var(--sp-3);
+      gap: 0 var(--sp-2);
       min-width: 0;
-      margin: 0;
-      font-size: var(--fs-base);
-      font-weight: 400;
-      line-height: 1.35;
+      margin-left: var(--sp-3);
+      font-size: var(--fs-sm);
+      line-height: 1.4;
       color: var(--saea-ink);
     }
     .saea-permissions__who-kind {
@@ -833,7 +817,7 @@ interface ScopeEdit {
       font-weight: 600;
     }
     .saea-permissions__who-extra {
-      font-size: var(--fs-sm);
+      font-size: var(--fs-xs, 12px);
       color: var(--saea-ink-soft);
     }
     .saea-permissions__legend {
@@ -883,6 +867,7 @@ interface ScopeEdit {
       display: flex;
       flex-basis: 100%;
       flex-wrap: wrap;
+      align-items: center;
       gap: var(--sp-1);
     }
     .saea-permissions__pill {
@@ -987,7 +972,7 @@ interface ScopeEdit {
         opacity: 0;
       }
     }
-    /* O selo ao lado dos botões: "Salvo", "Voltou ao padrão" ou "Não salvou". */
+    /* O selo ao lado dos botões: "Salvo" ou "Não salvou". */
     .saea-permissions__saved {
       display: inline-flex;
       flex-shrink: 0;
@@ -1136,17 +1121,6 @@ interface ScopeEdit {
         0 1px 3px rgba(15, 23, 42, 0.06);
       font-weight: 600;
       color: var(--saea-ink);
-    }
-    /*
-     * O padrão (sem regra gravada): marcado, mas mais claro que uma regra gravada. Sem o branco e a sombra
-     * do botão gravado: um fundo leve, um contorno e o texto em cinza. Gravar a regra deixa o botão cheio.
-     * Todos os níveis em preto, sem uma cor para cada um.
-     */
-    .saea-permissions__level--padrao {
-      background: color-mix(in srgb, var(--saea-ink) 5%, var(--saea-surface));
-      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saea-ink) 22%, transparent);
-      font-weight: 500;
-      color: var(--saea-ink-soft);
     }
 
     /* ── Diálogo de restrições ───────────────────────────────────────── */
@@ -1397,13 +1371,6 @@ export class PermissoesComponent {
 
   protected readonly skeletonRows = computed(() => Array.from({ length: Math.min(this.screens().length, 5) || 3 }));
 
-  /** "8 de 10 telas": as que ele abre (Ver ou Editar, gravado ou padrão) de todas as do app. */
-  protected readonly resumoDasTelas = computed(() => {
-    const rows = this.groups().flatMap((g) => g.rows);
-    const abre = rows.filter((r) => r.shown === 'view' || r.shown === 'edit').length;
-    return `${abre} de ${rows.length} ${rows.length === 1 ? 'tela' : 'telas'}`;
-  });
-
   /** As unidades e séries gravadas do usuário escolhido (`SEM_RESTRICAO` = vê tudo; perfil não tem). */
   protected readonly unidadesGravadas = computed<readonly FilialEscopo[]>(() => {
     const subject = this.selected();
@@ -1556,7 +1523,7 @@ export class PermissoesComponent {
       });
   }
 
-  /** O que vem depois do nome na faixa de quem: o sistema do perfil, ou o login do usuário. */
+  /** O que vem depois do nome em "de quem é o acesso": o sistema do perfil, ou o login do usuário. */
   protected subjectExtra(subject: SaeaPermissionSubject): string {
     if (subject.kind === 'user') return subject.codUsuario;
     const code = subject.codSistema.trim().toLowerCase();
@@ -1580,14 +1547,6 @@ export class PermissoesComponent {
     return order
       .map((o) => ({ ...o, count: group.rows.filter((r) => keyOf(r) === o.key).length }))
       .filter((o) => o.count > 0);
-  }
-
-  /** A dica do botão marcado: o padrão diz que não há regra; o gravado, que clicar de novo volta ao padrão. */
-  protected levelTitle(row: Row, level: Level): string | null {
-    if (row.shown !== level) return null;
-    const canEdit = this.access().canEdit;
-    if (row.byDefault) return canEdit ? 'Padrão: sem regra gravada. Clique para gravar a regra.' : 'Padrão: sem regra gravada.';
-    return canEdit ? 'Clique de novo para tirar a regra e voltar ao padrão' : null;
   }
 
   protected subjectLabel(subject: SaeaPermissionSubject): string {
@@ -1722,17 +1681,16 @@ export class PermissoesComponent {
   // ── Níveis ──────────────────────────────────────────────────────────────
 
   /**
-   * Marca o nível da tela; clicar no que já está marcado tira as regras dela. No fim, a linha mostra o
-   * retorno (destaque + "Salvo", "Voltou ao padrão" ou "Não salvou").
+   * Marca o nível da tela. O que já está marcado (gravado ou padrão) não faz nada: não há "voltar ao
+   * padrão" nos botões. No fim, a linha mostra o retorno (destaque + "Salvo" ou "Não salvou").
    */
   protected choose(row: Row, level: Level): void {
-    if (!this.access().canEdit || row.saving) return;
+    if (!this.access().canEdit || row.saving || row.shown === level) return;
     const subject = this.selected();
-    const target = row.level === level ? null : level;
-    const changes = changesFor(row.rules, target);
+    const changes = changesFor(row.rules, level);
     this.apply(row.screen, changes, {
       done: () => {
-        if (subject && changes.length > 0) this.showFeedback(subject, row.screen, target);
+        if (subject && changes.length > 0) this.showFeedback(subject, row.screen, level);
         this.rulesChange.emit();
       },
       error: (message) => {
@@ -1783,26 +1741,19 @@ export class PermissoesComponent {
   }
 
   /**
-   * O retorno de uma gravação na linha da tela: `result` é o nível gravado, null (tirou a regra, voltou ao
-   * padrão) ou 'error'. Também vai para o leitor de tela. Some sozinho; o erro fica mais tempo.
+   * O retorno de uma gravação na linha da tela: `result` é o nível gravado ou 'error'. Também vai para o
+   * leitor de tela. Some sozinho; o erro fica mais tempo.
    */
-  private showFeedback(subject: SaeaPermissionSubject, screen: SaeaScreen, result: Level | null | 'error'): void {
+  private showFeedback(subject: SaeaPermissionSubject, screen: SaeaScreen, result: Level | 'error'): void {
     const key = feedbackKey(saeaSubjectKey(subject), screen.id);
     const seq = ++this.feedbackSeq;
-    const padrao = nivelPadrao(screen);
     const feedback: Feedback =
       result === 'error'
         ? { ok: false, text: 'Não salvou', tone: 'error', seq }
-        : result === null
-          ? { ok: true, text: 'Voltou ao padrão', tone: padrao, seq }
-          : { ok: true, text: 'Salvo', tone: result, seq };
+        : { ok: true, text: 'Salvo', tone: result, seq };
     this.feedbacks.update((map) => new Map(map).set(key, feedback));
     this.announcement.set(
-      result === 'error'
-        ? `${screen.label}: não foi possível salvar.`
-        : result === null
-          ? `${screen.label}: regra tirada, voltou ao padrão (${levelLabel(padrao)}).`
-          : `${screen.label}: ${levelLabel(result)} salvo.`,
+      result === 'error' ? `${screen.label}: não foi possível salvar.` : `${screen.label}: ${levelLabel(result)} salvo.`,
     );
     const timer = setTimeout(
       () => {

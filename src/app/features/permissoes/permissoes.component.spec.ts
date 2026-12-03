@@ -104,7 +104,7 @@ describe('PermissoesComponent', () => {
     fixture.detectChanges();
   }
 
-  const texto = (node: Element | null | undefined) => node?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
+  const texto = (node: { textContent: string | null } | null | undefined) => node?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
   const grupos = () => Array.from(el.querySelectorAll('.saea-permissions__group'));
   const grupo = (nome: string) => grupos().find((g) => texto(g.querySelector('.saea-permissions__group-name')) === nome)!;
   const linhas = () => Array.from(el.querySelectorAll('.saea-permissions__row'));
@@ -116,7 +116,7 @@ describe('PermissoesComponent', () => {
   const nivel = (tela: string) => {
     const marcado = linha(tela).querySelector('.saea-permissions__level[aria-pressed="true"]');
     if (!marcado) return 'Nenhum';
-    return texto(marcado) + (marcado.classList.contains('saea-permissions__level--padrao') ? ' (padrão)' : '');
+    return texto(marcado) + (linha(tela).hasAttribute('data-padrao') ? ' (padrão)' : '');
   };
   const botaoNivel = (tela: string, rotulo: string) =>
     Array.from(linha(tela).querySelectorAll<HTMLButtonElement>('.saea-permissions__level')).find((b) => texto(b) === rotulo)!;
@@ -124,12 +124,46 @@ describe('PermissoesComponent', () => {
     botaoNivel(tela, rotulo).click();
     fixture.detectChanges();
   };
-  const select = () => el.querySelector('saea-select:not(.saea-permissions__unit) select') as HTMLSelectElement;
-  const escolher = (valor: string) => {
-    select().value = valor;
-    select().dispatchEvent(new Event('change'));
-    fixture.detectChanges();
+  /**
+   * O saea-search-select lido como um <select>: as opções (todas no HTML com a lista fechada), o valor
+   * escolhido (aria-selected), o placeholder e se está travado. Escolher = abrir o campo e clicar na opção.
+   */
+  const combo = (host: Element | null) => {
+    const campo = () => host!.querySelector<HTMLInputElement>('input')!;
+    const opcoes = () => Array.from(host!.querySelectorAll<HTMLElement>('[role="option"]'));
+    const rotulo = (o: HTMLElement) => ({
+      value: o.dataset['value'] ?? '',
+      textContent: o.querySelector('.saea-search-select__option-label')?.textContent ?? '',
+    });
+    return {
+      get options() {
+        return opcoes().map(rotulo);
+      },
+      get selectedOptions() {
+        return opcoes().filter((o) => o.getAttribute('aria-selected') === 'true').map(rotulo);
+      },
+      get value() {
+        return this.selectedOptions[0]?.value ?? '';
+      },
+      get disabled() {
+        return campo().disabled;
+      },
+      get placeholder() {
+        return campo().placeholder;
+      },
+      escolher(valor: string) {
+        campo().click();
+        fixture.detectChanges();
+        const opcao = opcoes().find((o) => o.dataset['value'] === valor);
+        if (!opcao) throw new Error(`opção ${valor} não está na lista`);
+        opcao.click();
+        fixture.detectChanges();
+      },
+    };
   };
+  type Combo = ReturnType<typeof combo>;
+  const select = () => combo(el.querySelector('saea-search-select:not(.saea-permissions__unit)'));
+  const escolher = (valor: string) => select().escolher(valor);
   const buscar = (login: string) => {
     const campo = el.querySelector('.saea-permissions__find input') as HTMLInputElement;
     campo.value = login;
@@ -160,9 +194,9 @@ describe('PermissoesComponent', () => {
       },
     });
     expect(leuPerfis).toBe(false);
-    expect(texto(el.querySelector('saea-select:not(.saea-permissions__unit)'))).toContain('Usuário');
-    expect(texto(el.querySelector('saea-select:not(.saea-permissions__unit)'))).not.toContain('perfil');
-    expect(Array.from(select().options).filter((o) => o.value.startsWith('profile:'))).toEqual([]);
+    expect(texto(el.querySelector('saea-search-select:not(.saea-permissions__unit) label'))).toContain('Usuário');
+    expect(texto(el.querySelector('saea-search-select:not(.saea-permissions__unit) label'))).not.toContain('perfil');
+    expect(select().options.filter((o) => o.value.startsWith('profile:'))).toEqual([]);
     expect(texto(el)).toContain('Escolha um usuário');
     expect(texto(el)).toContain('busque outro pelo login ou CPF');
     expect(grupos().length).toBe(0);
@@ -170,28 +204,24 @@ describe('PermissoesComponent', () => {
 
   it('regras de perfil que existirem não aparecem na lista', () => {
     iniciar(saeaDemoPermissionsStore({ rules: [permite(COORDENACAO, '/painel', 'view')] }));
-    expect(Array.from(select().options).filter((o) => o.value.startsWith('profile:'))).toEqual([]);
+    expect(select().options.filter((o) => o.value.startsWith('profile:'))).toEqual([]);
     expect(texto(el)).toContain('Escolha um usuário');
   });
 
   it('com profiles: true e um store sem sistemas, lê todos os perfis de uma vez e o primeiro abre', () => {
     iniciar({ ...saeaDemoPermissionsStore(), systems: undefined }, { profiles: true });
     expect(el.querySelector('.saea-permissions__system')).toBeNull();
-    expect(texto(el.querySelector('saea-select:not(.saea-permissions__unit)'))).toContain('Perfil');
+    expect(texto(el.querySelector('saea-search-select:not(.saea-permissions__unit) label'))).toContain('Perfil');
     expect(select().value).toBe('profile:p:analista_dp');
     expect(nivel('Painel')).toBe('Editar (padrão)');
   });
 
   describe('com o select de sistema (GSISTEMA)', () => {
-    const sistema = () => el.querySelector('.saea-permissions__system select') as HTMLSelectElement;
-    const quem = () => el.querySelector('.saea-permissions__subject select') as HTMLSelectElement;
-    const perfil = () => el.querySelector('.saea-permissions__profile select') as HTMLSelectElement;
-    const valores = (s: HTMLSelectElement) => Array.from(s.options).map((o) => o.value).filter((v) => !!v);
-    const escolherEm = (s: HTMLSelectElement, valor: string) => {
-      s.value = valor;
-      s.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-    };
+    const sistema = () => combo(el.querySelector('.saea-permissions__system'));
+    const quem = () => combo(el.querySelector('.saea-permissions__subject'));
+    const perfil = () => combo(el.querySelector('.saea-permissions__profile'));
+    const valores = (s: Combo) => s.options.map((o) => o.value).filter((v) => !!v);
+    const escolherEm = (s: Combo, valor: string) => s.escolher(valor);
 
     it('começa sem sistema e só com usuários; escolher o sistema traz só os perfis dele', () => {
       const demo = saeaDemoPermissionsStore();
@@ -208,7 +238,7 @@ describe('PermissoesComponent', () => {
       );
       expect(texto(el.querySelector('.saea-permissions__system'))).toContain('Sistema do RM');
       expect(valores(sistema())).toEqual(['S', 'P', 'F']);
-      expect(Array.from(sistema().options).map((o) => o.textContent?.trim())).toContain('TOTVS Folha de Pagamento (P)');
+      expect(sistema().options.map((o) => o.textContent?.trim())).toContain('TOTVS Folha de Pagamento (P)');
       expect(valores(perfil()).filter((v) => v.startsWith('profile:'))).toEqual([]);
       expect(pedidos).toEqual([]);
 
@@ -253,7 +283,7 @@ describe('PermissoesComponent', () => {
 
     it('Sistema, Perfil, Unidade, Usuário e login ou CPF, nessa ordem; perfil e usuário, um de cada vez', () => {
       iniciar(saeaDemoPermissionsStore(), { profiles: true });
-      const rotulos = Array.from(el.querySelectorAll('.saea-permissions__bar saea-select, .saea-permissions__bar saea-input')).map(
+      const rotulos = Array.from(el.querySelectorAll('.saea-permissions__bar saea-search-select, .saea-permissions__bar saea-input')).map(
         (c) => texto(c.querySelector('label')),
       );
       expect(rotulos).toEqual(['Sistema do RM', 'Perfil', 'Unidade', 'Usuário', 'Ou pelo login ou CPF']);
@@ -319,7 +349,7 @@ describe('PermissoesComponent', () => {
     expect(texto(el.querySelector('saea-alert'))).toContain('Demonstração');
   });
 
-  it('cada nível grava os quatro tipos, e clicar de novo tira a regra e volta ao padrão', () => {
+  it('cada nível grava os quatro tipos; clicar no marcado não muda nada', () => {
     iniciar();
     buscar('joao.silva');
     escolherNivel('Planta da sala', 'Ver');
@@ -336,19 +366,19 @@ describe('PermissoesComponent', () => {
     expect(select().selectedOptions[0].textContent).toContain('1 tela');
 
     escolherNivel('Planta da sala', 'Ocultar');
-    expect(nivel('Planta da sala')).toBe('Editar (padrão)');
-    expect(regras('/planta')).toEqual({});
+    expect(nivel('Planta da sala')).toBe('Ocultar');
+    expect(regras('/planta')).toEqual({ view: false, create: false, update: false, delete: false });
   });
 
   it('cada usuário guarda a sua escolha', () => {
     iniciar();
     buscar('joao.silva');
-    escolherNivel('Painel', 'Editar');
+    escolherNivel('Painel', 'Ver');
     buscar('ana.costa');
     expect(select().value).toBe('user:ana.costa');
     expect(nivel('Painel')).toBe('Editar (padrão)');
     escolher('user:joao.silva');
-    expect(nivel('Painel')).toBe('Editar');
+    expect(nivel('Painel')).toBe('Ver');
   });
 
   it('Ver + Alterar já conta como Editar (as regras de antes)', () => {
@@ -358,32 +388,38 @@ describe('PermissoesComponent', () => {
   });
 
   describe('padrão (tela sem regra gravada)', () => {
-    it('toda tela vem em Editar, mais claro e com a dica; Permissões vem em Ocultar', () => {
+    it('toda tela vem em Editar, com o visual de uma regra gravada; Permissões vem em Ocultar', () => {
       iniciar();
       buscar('joao.silva');
       expect(['Painel', 'Planta da sala', 'Relatório'].map(nivel)).toEqual(['Editar (padrão)', 'Editar (padrão)', 'Editar (padrão)']);
       expect(nivel(SAEA_PERMISSIONS_MENU_ITEM.label)).toBe('Ocultar (padrão)');
-      // Marcado (aria-pressed), mas com a classe do padrão, e só ele na linha.
+      // Marcado (aria-pressed) igual a um gravado: sem classe nem dica de padrão, e só ele na linha.
       const editar = botaoNivel('Painel', 'Editar');
-      expect(editar.classList).toContain('saea-permissions__level--active');
-      expect(editar.title).toBe('Padrão: sem regra gravada. Clique para gravar a regra.');
+      expect(Array.from(editar.classList)).toEqual(['saea-permissions__level', 'saea-permissions__level--active']);
+      expect(editar.hasAttribute('title')).toBe(false);
       expect(botaoNivel('Painel', 'Ver').getAttribute('aria-pressed')).toBe('false');
-      expect(botaoNivel('Painel', 'Ver').title).toBe('');
-      expect(texto(el)).toContain('Marcado mais claro é o padrão, sem regra gravada');
+      expect(texto(el)).not.toContain('Marcado mais claro');
       expect(Array.from(grupo('Configurações').querySelectorAll('.saea-permissions__pill')).map(texto)).toEqual(['1 Ocultar (padrão)']);
     });
 
-    it('clicar no padrão grava a regra (o botão fica cheio); clicar de novo tira e volta ao padrão', () => {
-      iniciar();
+    it('clicar no marcado, padrão ou gravado, não grava nem tira a regra (não há "voltar ao padrão")', () => {
+      const demo = saeaDemoPermissionsStore();
+      const save = vi.fn(demo.save);
+      iniciar({ ...demo, save });
       buscar('joao.silva');
-      escolherNivel('Painel', 'Editar');
-      expect(nivel('Painel')).toBe('Editar');
-      expect(regras('/painel')).toEqual({ view: true, create: true, update: true, delete: true });
-      expect(botaoNivel('Painel', 'Editar').title).toBe('Clique de novo para tirar a regra e voltar ao padrão');
-
       escolherNivel('Painel', 'Editar');
       expect(nivel('Painel')).toBe('Editar (padrão)');
       expect(regras('/painel')).toEqual({});
+      expect(save).not.toHaveBeenCalled();
+      expect(linha('Painel').querySelector('.saea-permissions__saved')).toBeNull();
+
+      escolherNivel('Painel', 'Ver');
+      const gravacoes = save.mock.calls.length;
+      expect(gravacoes).toBeGreaterThan(0);
+      escolherNivel('Painel', 'Ver');
+      expect(save.mock.calls.length).toBe(gravacoes);
+      expect(nivel('Painel')).toBe('Ver');
+      expect(regras('/painel')).toEqual({ view: true, create: false, update: false, delete: false });
     });
 
     it('com regras que não formam um nível, nenhum botão fica marcado', () => {
@@ -449,15 +485,16 @@ describe('PermissoesComponent', () => {
       expect(destaque('Painel')).toBeNull();
     });
 
-    it('clicar de novo no gravado tira a regra: "Voltou ao padrão", na cor do padrão', () => {
+    it('clicar de novo no gravado não dá um retorno novo', () => {
       iniciar();
       buscar('joao.silva');
       escolherNivel('Painel', 'Ocultar');
       expect(destaque('Painel')).toBe('hide');
+      const primeiro = linha('Painel').querySelector('.saea-permissions__saved');
       escolherNivel('Painel', 'Ocultar');
-      expect(selo('Painel')).toBe('check_circle Voltou ao padrão');
-      expect(destaque('Painel')).toBe('edit');
-      expect(aviso()).toBe('Painel: regra tirada, voltou ao padrão (Editar).');
+      expect(linha('Painel').querySelector('.saea-permissions__saved')).toBe(primeiro);
+      expect(selo('Painel')).toBe('check_circle Salvo');
+      expect(aviso()).toBe('Painel: Ocultar salvo.');
     });
 
     it('cada gravação recomeça o retorno: o selo é um elemento novo (a animação volta do início)', () => {
@@ -649,7 +686,7 @@ describe('PermissoesComponent', () => {
     iniciar();
     buscar('joao.silva');
     expect(linha('Painel').querySelector('.saea-permissions__scope')).toBeNull();
-    escolherNivel('Painel', 'Editar');
+    escolherNivel('Painel', 'Ver');
     (linha('Painel').querySelector('.saea-permissions__scope') as HTMLButtonElement).click();
     fixture.detectChanges();
 
@@ -668,10 +705,13 @@ describe('PermissoesComponent', () => {
 
     expect(el.querySelector('.saea-dialog__panel')).toBeNull();
     expect(texto(linha('Painel').querySelector('.saea-permissions__scope-text'))).toBe('Só em: Filial 2 · 1 curso');
-    expect(nivel('Painel')).toBe('Editar');
+    expect(nivel('Painel')).toBe('Ver');
     let lidas: SaeaPermissionRule[] = [];
     store.rules().subscribe((r) => (lidas = r));
-    expect(lidas.filter((r) => r.screenId === '/painel').every((r) => r.filiais.join() === '2')).toBe(true);
+    // A restrição vai nas regras que permitem (com Ver, só a de Ver; as negadas não têm onde valer).
+    const permitidas = lidas.filter((r) => r.screenId === '/painel' && r.allowed);
+    expect(permitidas.map((r) => r.type)).toEqual(['view']);
+    expect(permitidas.every((r) => r.filiais.join() === '2')).toBe(true);
   });
 
   it('sem restrições na configuração, não há o botão de onde vale', () => {
@@ -736,15 +776,10 @@ describe('PermissoesComponent', () => {
   });
 
   describe('Unidade, abas e unidades e séries (Modelo A)', () => {
-    const unidade = () => el.querySelector('.saea-permissions__unit select') as HTMLSelectElement;
-    const quem = () => el.querySelector('.saea-permissions__subject select') as HTMLSelectElement;
-    const opcoes = (s: HTMLSelectElement) => Array.from(s.options).filter((o) => !!o.value).map((o) => texto(o));
-    const escolherEm = (s: HTMLSelectElement, valor: string) => {
-      s.value = valor;
-      s.dispatchEvent(new Event('change'));
-      fixture.detectChanges();
-    };
-    const chips = () => Array.from(el.querySelectorAll('.saea-permissions__chips saea-badge')).map(texto);
+    const unidade = () => combo(el.querySelector('.saea-permissions__unit'));
+    const quem = () => combo(el.querySelector('.saea-permissions__subject'));
+    const opcoes = (s: Combo) => s.options.filter((o) => !!o.value).map((o) => texto(o));
+    const escolherEm = (s: Combo, valor: string) => s.escolher(valor);
     const abas = () => Array.from(el.querySelectorAll<HTMLButtonElement>('saea-tabs [role="tab"]'));
     const abrirAba = (rotulo: string) => {
       abas().find((a) => texto(a).endsWith(rotulo))!.click();
@@ -791,20 +826,23 @@ describe('PermissoesComponent', () => {
       expect(texto(el.querySelector('.saea-permissions__who'))).toContain('Coordenação');
       expect(el.querySelector('saea-tabs')).toBeNull();
       expect(el.querySelector('app-unidades-series')).toBeNull();
-      expect(chips()).toEqual(['3 de 4 telas']);
       // Um painel só, as telas, sem papel de aba.
       const paineis = Array.from(el.querySelectorAll<HTMLElement>('.saea-permissions__panel'));
       expect(paineis.map((p) => [p.hidden, p.getAttribute('role')])).toEqual([[false, null]]);
     });
 
-    it('a faixa de quem resume as telas que ele abre e as unidades que vê', () => {
+    it('de quem é o acesso fica no cabeçalho do primeiro grupo, sem a faixa de antes', () => {
       iniciar();
       responderEscopo();
       buscar('joao.silva');
-      // Padrão: Editar nas telas e Ocultar em Permissões.
-      expect(chips()).toEqual(['3 de 4 telas', 'Vê todas as unidades']);
-      escolherNivel('Painel', 'Ocultar');
-      expect(chips()).toEqual(['2 de 4 telas', 'Vê todas as unidades']);
+      expect(el.querySelector('.saea-permissions__who-bar')).toBeNull();
+      expect(el.querySelector('saea-badge')).toBeNull();
+      expect(el.querySelectorAll('.saea-permissions__who').length).toBe(1);
+      const primeiro = grupos()[0];
+      expect(texto(primeiro.querySelector('.saea-permissions__group-name'))).toBe('Salas');
+      const quemE = primeiro.querySelector('.saea-permissions__summary .saea-permissions__who')!;
+      expect(texto(quemE)).toBe('Usuário João da Silva joao.silva');
+      expect(quemE.getAttribute('title')).toBe('João da Silva (joao.silva)');
     });
 
     it('quem só tem a restrição de unidades entra na lista, com "· N unidades", e a aba mostra o gravado', () => {
@@ -818,7 +856,6 @@ describe('PermissoesComponent', () => {
 
       escolher('user:maria.lima');
       expect(texto(el.querySelector('.saea-permissions__who'))).toBe('Usuário Maria Lima MARIA.LIMA');
-      expect(chips()).toEqual(['3 de 4 telas', 'Vê só 2 unidades']);
       abrirAba('Unidades e séries');
       expect(painel()!.gravado()).toEqual(gravado);
       expect(painel()!.temRestricaoGravada()).toBe(true);
@@ -827,18 +864,18 @@ describe('PermissoesComponent', () => {
     it('a Unidade lista as do RM; escolhida, o Usuário traz todos dela, com o cargo, lidos uma vez só', () => {
       iniciar();
       expect(unidade().disabled).toBe(true);
-      expect(texto(unidade().options[0])).toBe('Carregando as unidades…');
+      expect(unidade().placeholder).toBe('Carregando as unidades…');
       responderEscopo();
       expect(unidade().disabled).toBe(false);
       expect(opcoes(unidade())).toEqual(['SAEA', 'CASJ - UNIDADE I', 'LICEU']);
-      expect(texto(el.querySelector('.saea-permissions__subject .saea-select__message'))).toBe(
+      expect(texto(el.querySelector('.saea-permissions__subject .saea-search-select__message'))).toBe(
         'Quem já tem regra. Escolha a unidade para ver todos dela.',
       );
 
       escolherEm(unidade(), '2');
       const pedido = http.expectOne(`${API_ESCOPO}/usuarios?filial=2`);
       expect(quem().disabled).toBe(true);
-      expect(texto(quem().options[0])).toBe('Carregando os usuários…');
+      expect(quem().placeholder).toBe('Carregando os usuários…');
       pedido.flush([
         { codUsuario: 'maria.lima', nome: 'Maria Lima', funcao: 'Professora' },
         { codUsuario: 'joao.silva', nome: 'João da Silva', funcao: null },
@@ -846,7 +883,7 @@ describe('PermissoesComponent', () => {
       fixture.detectChanges();
       expect(quem().disabled).toBe(false);
       expect(opcoes(quem())).toEqual(['Maria Lima · Professora', 'João da Silva']);
-      expect(el.querySelector('.saea-permissions__subject .saea-select__message')).toBeNull();
+      expect(el.querySelector('.saea-permissions__subject .saea-search-select__message')).toBeNull();
 
       // Escolher na lista da unidade abre o usuário, como achar pela busca.
       escolherEm(quem(), 'user:maria.lima');
@@ -857,7 +894,7 @@ describe('PermissoesComponent', () => {
       escolherEm(unidade(), '3');
       http.expectOne(`${API_ESCOPO}/usuarios?filial=3`).flush([]);
       fixture.detectChanges();
-      expect(texto(quem().options[0])).toBe('Ninguém desta unidade no RM');
+      expect(quem().placeholder).toBe('Ninguém desta unidade no RM');
 
       // Voltar a uma unidade já lida não vai ao RM de novo.
       escolherEm(unidade(), '2');
@@ -874,13 +911,13 @@ describe('PermissoesComponent', () => {
         .flush({ message: 'Não foi possível ler os usuários da unidade no RM (consulta API.PERM.USUFIL).' }, { status: 502, statusText: 'Bad Gateway' });
       fixture.detectChanges();
       expect(quem().disabled).toBe(false);
-      expect(texto(quem().options[0])).toBe('Não foi possível ler');
-      expect(texto(el.querySelector('.saea-permissions__subject .saea-select__message--error'))).toContain('API.PERM.USUFIL');
+      expect(quem().placeholder).toBe('Não foi possível ler');
+      expect(texto(el.querySelector('.saea-permissions__subject .saea-search-select__message--error'))).toContain('API.PERM.USUFIL');
 
       buscar('joao.silva');
       expect(unidade().value).toBe('');
       expect(quem().value).toBe('user:joao.silva');
-      expect(el.querySelector('.saea-permissions__subject .saea-select__message--error')).toBeNull();
+      expect(el.querySelector('.saea-permissions__subject .saea-search-select__message--error')).toBeNull();
     });
 
     it('com unidades e séries não salvas, trocar de usuário pergunta; "Continuar editando" fica nele', async () => {
@@ -936,7 +973,6 @@ describe('PermissoesComponent', () => {
       pedido.flush({ codUsuario: 'joao.silva', nome: 'João da Silva', filiais: [{ codFilial: 3, series: [] }] });
       await esperar();
 
-      expect(chips()).toEqual(['3 de 4 telas', 'Vê só 1 unidade']);
       expect(texto(quem().selectedOptions[0])).toBe('João da Silva (joao.silva) · 1 unidade');
       expect(texto(el)).not.toContain('Mudanças não salvas');
     });
@@ -947,10 +983,9 @@ describe('PermissoesComponent', () => {
       http.expectOne(`${API_ESCOPO}/colaboradores`).flush({ message: 'O RM não respondeu.' }, { status: 502, statusText: 'Bad Gateway' });
       fixture.detectChanges();
       expect(unidade().disabled).toBe(true);
-      expect(texto(unidade().options[0])).toBe('Unidades indisponíveis');
+      expect(unidade().placeholder).toBe('Unidades indisponíveis');
 
       buscar('joao.silva');
-      expect(chips()).toEqual(['3 de 4 telas']);
       expect(nivel('Painel')).toBe('Editar (padrão)');
       abrirAba('Unidades e séries');
       expect(texto(painelUnidades().querySelector('saea-alert'))).toContain('O RM não respondeu.');
@@ -962,7 +997,6 @@ describe('PermissoesComponent', () => {
       fixture.detectChanges();
       responderEscopo();
       expect(painel()).toBeDefined();
-      expect(chips()).toEqual(['3 de 4 telas', 'Vê todas as unidades']);
     });
 
     it('quem só pode ver Permissões vê as unidades e séries, mas não muda', () => {
