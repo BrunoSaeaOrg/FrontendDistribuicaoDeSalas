@@ -1,10 +1,10 @@
-import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
 import { environment } from '../../../environments/environment';
 import { API_PERMISSOES } from './minhas-permissoes.service';
 
-/** A restrição "Filiais e séries" de cada colaborador (backend: /api/escopo). */
+/** A restrição "Filiais e séries" de cada colaborador, na aba Unidades e séries de Permissões (backend: /api/escopo). */
 export const API_ESCOPO = `${environment.apiUrl}/escopo`;
 
 /**
@@ -54,9 +54,26 @@ export interface FilialOpcao {
   segmentos: SegmentoOpcao[];
 }
 
-/** O que dá para marcar (backend: consulta API.PERM.SERIES): só as unidades com séries, cada uma com as suas. */
+/** Uma filial do RM (para escolher de qual unidade são os usuários). */
+export interface UnidadeEscopo {
+  codFilial: number;
+  nome: string;
+}
+
+/**
+ * O que dá para marcar (backend: consulta API.PERM.SERIES): só as unidades com séries, cada uma com as suas.
+ * `unidades` são todas as filiais (API.PERM.FILIAIS, também as sem séries), para o select Unidade → Usuário.
+ */
 export interface OpcoesEscopo {
   filiais: FilialOpcao[];
+  unidades: UnidadeEscopo[];
+}
+
+/** Um usuário do RM que é funcionário da unidade (backend: consulta API.PERM.USUFIL); `funcao` é o cargo. */
+export interface UsuarioDaFilial {
+  codUsuario: string;
+  nome: string;
+  funcao: string | null;
 }
 
 export interface UsuarioRm {
@@ -74,13 +91,24 @@ export class EscopoService {
 
   opcoes(): Observable<OpcoesEscopo> {
     return this.http.get<Partial<OpcoesEscopo>>(`${API_ESCOPO}/opcoes`).pipe(
-      map((o) => ({
-        filiais: (o.filiais ?? []).map((f) => ({
+      map((o) => {
+        const filiais = (o.filiais ?? []).map((f) => ({
           ...f,
           segmentos: (f.segmentos ?? []).map((s) => ({ ...s, series: s.series ?? [] })),
-        })),
-      })),
+        }));
+        // Backend sem `unidades`: as unidades com séries.
+        const unidades = o.unidades ?? filiais.map((f) => ({ codFilial: f.codFilial, nome: f.nome }));
+        return { filiais, unidades };
+      }),
     );
+  }
+
+  /** Os usuários do RM que são funcionários da unidade, por nome (para o select Usuário da tela Permissões). */
+  usuariosDaFilial(codFilial: number): Observable<UsuarioDaFilial[]> {
+    const params = new HttpParams().set('filial', codFilial);
+    return this.http
+      .get<UsuarioDaFilial[]>(`${API_ESCOPO}/usuarios`, { params })
+      .pipe(map((lista) => (lista ?? []).map((u) => ({ ...u, funcao: u.funcao ?? null }))));
   }
 
   /** Um usuário do RM pelo login ou CPF (o mesmo endpoint da tela de Permissões); null quando não existe. */

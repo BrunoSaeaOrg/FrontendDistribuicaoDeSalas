@@ -45,29 +45,37 @@ describe('HeaderComponent', () => {
     expect(saudacao.hasAttribute('title')).toBe(false);
   });
 
-  it('no layout "Barra lateral" fica só o primeiro nome, sem a saudação', () => {
+  it('no layout "Barra lateral" fica "Sistema / Bem-vindo de volta, Nome" depois do selo', () => {
     TestBed.overrideProvider(LayoutService, { useValue: { layout: signal('lateral') } });
     nome.set('BRUNO HENRIQUE SANTOS');
     primeiroNome.set('Bruno');
     status.set('ok');
     const header = render();
-    const nomeAoLado = header.querySelector<HTMLElement>('.saea-header-actions .saea-header-title')!;
+    const linha = header.querySelector<HTMLElement>('.saea-header-left .saea-header-line')!;
+    const texto = (e: Element) => e.textContent?.replace(/\s+/g, ' ').trim();
 
-    expect(nomeAoLado.textContent?.trim()).toBe('Bruno');
-    expect(nomeAoLado.title).toBe('BRUNO HENRIQUE SANTOS');
-    // Switch, nome e foto, nessa ordem.
-    expect(nomeAoLado.previousElementSibling?.tagName).toBe('SAEA-THEME-TOGGLE');
-    expect(nomeAoLado.nextElementSibling?.tagName).toBe('APP-USER-AVATAR');
-    expect(header.querySelector('.saea-header-app')?.textContent?.trim()).toBe('Gestão de Salas');
-    // Sobre a superfície da página o anel de foco do switch volta a ser o primário.
+    expect(Array.from(linha.children).map(texto)).toEqual(['Gestão de Salas', '/', 'Bem-vindo de volta, Bruno']);
+    const boasVindas = linha.querySelector<HTMLElement>('.saea-header-welcome')!;
+    expect(boasVindas.querySelector('strong')?.textContent).toBe('Bruno');
+    expect(boasVindas.title).toBe('BRUNO HENRIQUE SANTOS');
+    expect(linha.querySelector('.saea-header-sep')?.getAttribute('aria-hidden')).toBe('true');
+    // À direita só o switch, o sino e a foto: o nome não fica mais ao lado do avatar.
+    expect(header.querySelector('.saea-header-actions .saea-header-title')).toBeNull();
+    const acoes = Array.from(header.querySelector('.saea-header-actions')!.children).map((e) => e.tagName);
+    expect(acoes).toEqual(['SAEA-THEME-TOGGLE', 'SAEA-NEWS-BELL', 'APP-USER-AVATAR']);
+    expect(header.querySelector('.saea-header-titles')).toBeNull();
+    // Sobre a superfície da página o switch e o sino ficam na aparência ghost.
     expect(header.querySelector('saea-theme-toggle')!.classList).toContain('saea-theme-toggle--ghost');
+    expect(header.querySelector('saea-news-bell')!.classList).toContain('saea-news-bell--ghost');
   });
 
-  it('o avatar vem logo depois do switch de tema', () => {
+  it('switch de tema, sino de novidades e avatar, nessa ordem', () => {
     const toggle = render().querySelector('saea-theme-toggle')!;
     expect(toggle.querySelector('[role="switch"]')).toBeTruthy();
-    expect(toggle.nextElementSibling?.tagName).toBe('APP-USER-AVATAR');
+    expect(toggle.nextElementSibling?.tagName).toBe('SAEA-NEWS-BELL');
+    expect(toggle.nextElementSibling?.nextElementSibling?.tagName).toBe('APP-USER-AVATAR');
     // Clássico: cabeçalho teal, anel de foco branco.
     expect(toggle.classList).toContain('saea-theme-toggle--on-primary');
+    expect(toggle.nextElementSibling!.classList).not.toContain('saea-news-bell--ghost');
   });
 });

@@ -1,0 +1,115 @@
+<div class="us-painel saea-carregavel" [attr.aria-busy]="!!gravando() || null">
+  <app-carregando
+    [ativo]="!!gravando()"
+    [texto]="gravando() === 'remover' ? 'Tirando a restrição no RM...' : 'Gravando as unidades e séries no RM...'"
+    [estimativaMs]="estimativaGravacao()"
+  />
+
+  <p class="us-dica">
+    Marque as unidades que {{ usuario().nome }} vê. Em cada unidade, marque as séries; sem nenhuma série marcada, vale
+    para todas as séries dela. <strong>Sem nenhuma unidade marcada, vê tudo.</strong> Esta parte é só de usuário: perfil
+    do RM não tem unidades.
+  </p>
+
+  <div class="us-filiais">
+    @for (filial of filiaisDaTela(); track filial.codFilial) {
+      <div class="us-filial" [class.us-filial--marcada]="marcada(filial.codFilial)">
+        <div class="us-filial-linha">
+          <saea-checkbox
+            [label]="filial.nome"
+            [checked]="marcada(filial.codFilial)"
+            [disabled]="!podeEditar() || !!gravando()"
+            (checkedChange)="marcarFilial(filial.codFilial, $event)"
+          />
+          @if (marcada(filial.codFilial)) {
+            <span class="us-filial-resumo">{{ resumoDaFilial(filial) }}</span>
+          }
+        </div>
+
+        @if (marcada(filial.codFilial)) {
+          <!-- Os segmentos da unidade (API.PERM.SERIES), cada um com as séries que ela tem. -->
+          <div class="us-cursos" [attr.aria-label]="'Séries de ' + filial.nome" role="group">
+            @for (segmento of filial.segmentos; track segmento.nome) {
+              <div class="us-curso">
+                <div class="us-curso-linha">
+                  <saea-checkbox
+                    [label]="segmento.nome"
+                    [checked]="segmentoInteiro(filial, segmento)"
+                    [indeterminate]="segmentoEmParte(filial, segmento)"
+                    [disabled]="!podeEditar() || !!gravando()"
+                    (checkedChange)="marcarSegmento(filial, segmento, $event)"
+                  />
+                  <button
+                    type="button"
+                    class="us-curso-abrir"
+                    [attr.aria-expanded]="aberto(filial, segmento)"
+                    [attr.aria-label]="(aberto(filial, segmento) ? 'Esconder' : 'Ver') + ' as séries de ' + segmento.nome"
+                    (click)="abrirSegmento(filial, segmento)"
+                  >
+                    <span class="material-icons" aria-hidden="true">{{ aberto(filial, segmento) ? 'expand_less' : 'expand_more' }}</span>
+                    {{ segmento.series.length }} {{ segmento.series.length === 1 ? 'série' : 'séries' }}
+                  </button>
+                </div>
+                @if (aberto(filial, segmento)) {
+                  <div class="us-series">
+                    @for (serie of segmento.series; track serie.codCurso + '|' + serie.codHabilitacao) {
+                      <saea-checkbox
+                        [label]="serie.nome"
+                        [checked]="serieMarcada(filial.codFilial, serie)"
+                        [disabled]="!podeEditar() || !!gravando()"
+                        (checkedChange)="marcarSerie(filial, serie, $event)"
+                      />
+                    }
+                  </div>
+                }
+              </div>
+            }
+
+            <!-- Gravado antes e que a consulta não traz para a unidade: aparece para dar para tirar. -->
+            @let fora = foraDaLista(filial);
+            @if (fora.length > 0) {
+              <div class="us-curso us-curso--fora">
+                <p class="us-fora-titulo">Gravadas, mas fora da lista desta unidade no RM</p>
+                <div class="us-series">
+                  @for (serie of fora; track serie.codCurso + '|' + serie.codHabilitacao) {
+                    <saea-checkbox
+                      [label]="serie.nome"
+                      [checked]="true"
+                      [disabled]="!podeEditar() || !!gravando()"
+                      (checkedChange)="tirarForaDaLista(filial.codFilial, serie, $event)"
+                    />
+                  }
+                </div>
+              </div>
+            }
+            @if (filial.segmentos.length === 0) {
+              <p class="us-sem-series">Esta unidade não tem séries na consulta do RM: vale para a unidade inteira.</p>
+            }
+          </div>
+        }
+      </div>
+    } @empty {
+      <app-alert tone="warning">O RM não informou as séries das unidades (consulta API.PERM.SERIES): não dá para marcar a restrição.</app-alert>
+    }
+  </div>
+
+  @if (podeEditar()) {
+    <footer class="us-acoes">
+      @if (temRestricaoGravada()) {
+        <button saea-button variant="ghost" type="button" icon="lock_open" [disabled]="!!gravando()" (click)="tirarRestricao()">
+          Tirar a restrição
+        </button>
+      }
+      <span class="us-acoes-espaco"></span>
+      @if (mudou()) {
+        <span class="us-pendente" role="status">Mudanças não salvas</span>
+      }
+      <button saea-button variant="secondary" type="button" [disabled]="!mudou() || !!gravando()" (click)="descartar()">Descartar</button>
+      <button saea-button type="button" icon="save" [loading]="gravando() === 'salvar'" [disabled]="!mudou()" (click)="salvar()">
+        Salvar unidades
+      </button>
+    </footer>
+  } @else {
+    <p class="us-dica us-dica--leitura">Você pode ver as unidades e séries, mas só quem edita as permissões pode mudá-las.</p>
+  }
+</div>

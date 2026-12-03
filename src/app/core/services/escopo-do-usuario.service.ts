@@ -32,7 +32,7 @@ export const ABRIR_DO_ZERO = new InjectionToken<(url: string) => void>('ABRIR_DO
  * O back corta os dados pela restrição em toda chamada, mas as telas leem as salas, os anos, as turmas, as
  * regras, as solicitações e os alunos uma vez e guardam na memória: sem isto, a restrição nova só aparecia
  * depois de recarregar a página. Aqui o app confere a restrição (GET /api/escopo/meu) ao entrar, ao voltar
- * para a aba (no máximo uma vez por minuto) e logo depois de gravar a do próprio usuário em Filiais e séries.
+ * para a aba (no máximo uma vez por minuto) e logo depois de gravar a do próprio usuário (aba Unidades e séries de Permissões).
  *
  * Se ela mudou, a próxima tela aberta carrega a página do zero (uma vez só): nada é recarregado no meio de
  * uma tela, para não perder o que estiver sendo editado. Se a leitura falhar, fica como está.
@@ -87,7 +87,7 @@ export class EscopoDoUsuarioService {
     this.documento.defaultView?.addEventListener('focus', aoVoltar);
   }
 
-  /** Depois de gravar (ou tirar) a restrição de alguém em Filiais e séries: se foi a de quem está logado, confere já. */
+  /** Depois de gravar (ou tirar) a restrição de alguém (aba Unidades e séries de Permissões): se foi a de quem está logado, confere já. */
   aposGravar(codUsuario: string): Promise<void> {
     const eu = this.auth.currentUser()?.username;
     return eu && mesmo(eu, codUsuario) ? this.conferir() : Promise.resolve();

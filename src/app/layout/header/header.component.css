@@ -19,9 +19,9 @@
   box-sizing: border-box;
 }
 /*
- * Layout "Barra lateral": cabeçalho na mesma superfície do conteúdo, texto escuro. Como no Google
- * Drive, o selo vem menor com o nome do sistema ao lado (alinhado com o menu), e o primeiro nome
- * de quem está logado fica entre o switch de tema e o avatar, sem a saudação.
+ * Layout "Barra lateral": cabeçalho na mesma superfície do conteúdo, texto escuro. Como o
+ * saea-header da lib: selo menor (alinhado com o menu) e, depois de um fio, "Sistema / Bem-vindo
+ * de volta, Nome" numa linha; à direita só o switch de tema e o avatar.
  */
 :host-context(.saea-shell--lateral) .saea-header {
   background: transparent;
@@ -31,6 +31,9 @@
 :host-context(.saea-shell--lateral) .saea-header-left {
   left: var(--sp-5);
   gap: var(--sp-3);
+  /* Para antes do switch e do avatar: o que não couber corta com "…" nas boas-vindas. */
+  max-width: calc(100% - 200px);
+  min-width: 0;
 }
 /*
  * Desce a linha toda (selo e nome do sistema; switch, nome e foto) para o meio do espaço entre
@@ -44,19 +47,43 @@
 :host-context(.saea-shell--lateral) .saea-header-logo {
   height: 36px;
 }
-.saea-header-app {
-  font-family: var(--font-display);
-  font-size: var(--fs-2xl);
-  font-weight: 600;
-  color: var(--saea-ink);
+:host-context(.saea-shell--lateral) .saea-header-logo {
+  flex: none;
+}
+.saea-header-line {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+  padding: 6px 0 6px var(--sp-3);
+  border-left: 1px solid var(--saea-border);
+  font-family: var(--font-body);
+  line-height: 1.3;
   white-space: nowrap;
 }
-:host-context(.saea-shell--lateral) .saea-header-title {
-  max-width: 240px;
-  /* Mais perto do avatar do que do switch: o nome é de quem está na foto. */
-  margin-left: var(--sp-2);
-  font-weight: 500;
+/* O nome do sistema fica sempre inteiro; só as boas-vindas encolhem. */
+.saea-header-app {
+  flex: none;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--saea-ink);
+}
+.saea-header-sep {
+  flex: none;
+  font-size: var(--fs-xl);
+  color: var(--saea-border);
+}
+.saea-header-welcome {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--fs-base);
   color: var(--saea-ink-soft);
+}
+.saea-header-welcome strong {
+  font-weight: 700;
+  color: var(--saea-ink);
 }
 
 .saea-header-left {

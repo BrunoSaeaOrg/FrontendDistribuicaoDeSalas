@@ -1,0 +1,149 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+/* saea-carregavel (global): o véu da gravação cobre só o painel. */
+.us-painel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+
+.us-dica {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--saea-ink-soft);
+  line-height: 1.5;
+  max-width: 80ch;
+}
+.us-dica strong {
+  font-weight: 600;
+  color: var(--saea-ink);
+}
+.us-dica--leitura {
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--saea-border);
+}
+
+/* ── Unidades ──────────────────────────────────────────────────────────── */
+
+.us-filiais {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-2);
+}
+
+.us-filial {
+  border: 1px solid var(--saea-border);
+  border-radius: var(--radius-md);
+  background: var(--saea-surface);
+  transition:
+    border-color var(--dur-short) var(--ease-out),
+    box-shadow var(--dur-short) var(--ease-out);
+}
+/* Marcada: o contorno na cor do app, mais forte (como o cartão em uso do "Quem recebe o acesso"). */
+.us-filial--marcada {
+  border-color: var(--saea-primary-strong);
+  box-shadow: 0 0 0 1px var(--saea-primary-strong);
+}
+.us-filial-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-1) var(--sp-3);
+  min-height: 48px;
+  padding: var(--sp-2) var(--sp-4);
+}
+.us-filial-resumo {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--saea-primary-strong);
+}
+
+/* ── Segmentos e séries ────────────────────────────────────────────────── */
+
+.us-cursos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+  padding: var(--sp-2) var(--sp-4) var(--sp-3) var(--sp-6);
+  border-top: 1px solid var(--saea-border);
+  background: var(--saea-surface-sunken);
+  border-radius: 0 0 var(--radius-md) var(--radius-md);
+}
+.us-curso-linha {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-1) var(--sp-3);
+}
+.us-curso-abrir {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 32px;
+  padding: 2px var(--sp-2) 2px var(--sp-1);
+  border: none;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--saea-ink-soft);
+  font: inherit;
+  font-size: var(--fs-sm);
+  cursor: pointer;
+}
+.us-curso-abrir:hover {
+  background: var(--saea-surface);
+  color: var(--saea-ink);
+}
+.us-curso-abrir:focus-visible {
+  outline: 2px solid var(--saea-primary);
+  outline-offset: 1px;
+}
+.us-curso-abrir .material-icons {
+  font-size: 18px;
+}
+.us-series {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-1) var(--sp-4);
+  padding: var(--sp-1) 0 var(--sp-2) var(--sp-6);
+}
+
+/* Séries gravadas que a consulta não traz para a unidade: um grupo à parte, em tom de aviso. */
+.us-fora-titulo {
+  margin: var(--sp-2) 0 0;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--saea-warning);
+}
+.us-curso--fora .us-series {
+  padding-left: 0;
+}
+.us-sem-series {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--saea-ink-soft);
+}
+
+/* ── Rodapé: tirar a restrição à esquerda; descartar e salvar à direita ── */
+
+.us-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--saea-border);
+}
+.us-acoes-espaco {
+  flex: 1;
+}
+.us-pendente {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--saea-warning);
+}

@@ -16,6 +16,7 @@ import { AlunosEnturmacaoService } from './core/services/alunos-enturmacao.servi
 import { EscopoDoUsuarioService } from './core/services/escopo-do-usuario.service';
 import { API_PERMISSOES, MinhasPermissoesService } from './core/services/minhas-permissoes.service';
 import { PreferenciasService } from './core/services/preferencias.service';
+import { provideNovidades } from './layout/novidades/novidades';
 import { routes } from './app.routes';
 
 /**
@@ -24,7 +25,7 @@ import { routes } from './app.routes';
  *
  * As linhas da restrição "Filiais e séries" (rota escopo-colaborador) ficam nas mesmas tabelas, mas não são
  * de uma tela: saem da lista de regras (senão o colaborador apareceria com "1 tela") e do aviso de "telas que
- * este app não tem mais". Quem cuida delas é a tela Filiais e séries.
+ * este app não tem mais". Quem cuida delas é a aba Unidades e séries da própria tela Permissões.
  */
 function storeDasPermissoes(): SaeaPermissionsStore {
   const http = saeaHttpPermissionsStore(API_PERMISSOES);
@@ -48,8 +49,10 @@ export const appConfig: ApplicationConfig = {
     // Tela de Permissões (cópia da lib em features/permissoes): lê e grava nos MDs de permissão do RM pelo
     // backend (/permissoes), com os perfis do RM no select (permissão por perfil além de por usuário).
     // Sem o botão "Onde vale" (restrição de cada tela por filial e curso): quem limita o que cada colaborador
-    // vê por filial e série é a tela Filiais e séries.
+    // vê por filial e série é a aba Unidades e séries da tela.
     provideSaeaPermissions({ store: storeDasPermissoes, profiles: true, restrictions: false }),
+    // Sino de novidades do cabeçalho (lista em layout/novidades/novidades.ts).
+    provideNovidades(),
     // Layout e tema do colaborador (e o login sempre claro) já na primeira tela.
     provideAppInitializer(() => {
       inject(PreferenciasService);

@@ -1,11 +1,6 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import {
-  SaeaBadgeComponent,
-  SaeaButtonComponent,
-  SaeaCheckboxComponent,
-  SaeaInputComponent,
-} from '@sistemas-saea/saea-design-system';
-import { firstValueFrom, forkJoin } from 'rxjs';
+import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output, signal } from '@angular/core';
+import { SaeaButtonComponent, SaeaCheckboxComponent } from '@sistemas-saea/saea-design-system';
+import { firstValueFrom } from 'rxjs';
 import {
   ColaboradorEscopo,
   EscopoService,
@@ -16,15 +11,12 @@ import {
   SerieEscopo,
   SerieOpcao,
   mensagemDoErro,
-} from '../../core/services/escopo.service';
-import { EscopoDoUsuarioService } from '../../core/services/escopo-do-usuario.service';
-import { MinhasPermissoesService, ROTA_PERMISSOES } from '../../core/services/minhas-permissoes.service';
-import { ToastService } from '../../core/services/toast.service';
-import { AlertComponent } from '../../shared/ui/alert/alert.component';
-import { CardComponent } from '../../shared/ui/card/card.component';
-import { CarregandoComponent } from '../../shared/ui/carregando/carregando.component';
-import { ConfirmDialogService } from '../../shared/ui/confirm-dialog/confirm-dialog.service';
-import { EmptyStateComponent } from '../../shared/ui/empty-state/empty-state.component';
+} from '../../../core/services/escopo.service';
+import { EscopoDoUsuarioService } from '../../../core/services/escopo-do-usuario.service';
+import { ToastService } from '../../../core/services/toast.service';
+import { AlertComponent } from '../../../shared/ui/alert/alert.component';
+import { CarregandoComponent } from '../../../shared/ui/carregando/carregando.component';
+import { ConfirmDialogService } from '../../../shared/ui/confirm-dialog/confirm-dialog.service';
 
 /** As séries marcadas de um curso: 'todas' = o curso inteiro. */
 export type SeriesDoCurso = 'todas' | ReadonlySet<string>;
@@ -32,8 +24,24 @@ export type SeriesDoCurso = 'todas' | ReadonlySet<string>;
 /** O que está na tela: unidade → cursos marcados nela (nenhum = todas as séries da unidade). */
 export type Rascunho = ReadonlyMap<number, ReadonlyMap<string, SeriesDoCurso>>;
 
-/** A primeira leitura (os colaboradores e as séries vêm de consultas do RM): barra, não spinner. */
-const ESTIMATIVA_LEITURA_MS = 4_000;
+/** De quem são as unidades e séries do painel. */
+export interface UsuarioDoPainel {
+  codUsuario: string;
+  nome: string;
+}
+
+/** O que o RM gravou: `colaborador` null = sem restrição (vê tudo). */
+export interface UnidadesSalvas {
+  codUsuario: string;
+  colaborador: ColaboradorEscopo | null;
+}
+
+/**
+ * Sem restrição: sempre a mesma lista vazia. O rascunho volta ao gravado quando o gravado muda; uma lista
+ * vazia nova a cada leitura apagaria o que está sendo marcado.
+ */
+export const SEM_RESTRICAO: readonly FilialEscopo[] = Object.freeze([]);
+
 /** Cada linha gravada no RM (MD) leva perto disto. */
 const MS_POR_GRAVACAO = 700;
 
@@ -69,95 +77,70 @@ export function filiaisDo(rascunho: Rascunho): FilialEscopo[] {
 }
 
 /**
- * Filiais e séries: o que cada colaborador vê no Distribuição. Quem não está na lista vê tudo, como antes.
- * Escolhe-se o colaborador, as unidades que ele vê e, em cada uma, as séries (nenhuma marcada = todas as da
- * unidade). O backend corta os dados por isso em todas as telas.
+ * Aba "Unidades e séries" da tela Permissões (antes, a tela Filiais e séries): o que o usuário escolhido vê
+ * no Distribuição. Marca-se as unidades e, em cada uma, as séries (nenhuma marcada = todas as da unidade);
+ * nenhuma unidade marcada = vê tudo, como antes. O backend corta os dados por isso em todas as telas.
  *
- * As unidades e séries para marcar vêm da consulta API.PERM.SERIES: cada unidade só com as séries que tem,
- * agrupadas por segmento (Educação Infantil, Anos Iniciais, Anos Finais, Ensino Médio). O que se grava continua
- * sendo curso + série; a série gravada que não está na consulta aparece à parte, para dar para tirar.
- *
- * Fica no menu do avatar, ao lado de Permissões, para quem tem Ver nela; gravar pede Alterar. Por enquanto só
- * neste app (sem mudar a lib nem o RM): as regras ficam nas MDs de permissão, numa tela própria.
+ * Quem escolhe o usuário é a tela Permissões, que passa o que está gravado (`gravado`) e as unidades e
+ * séries para marcar (`opcoes`, da consulta API.PERM.SERIES, agrupadas por segmento). Ao contrário das
+ * telas, aqui nada grava sozinho: as caixas mudam um rascunho e "Salvar unidades" grava tudo de uma vez
+ * (cada unidade e série é uma linha nas MDs do RM). O que se grava continua sendo curso + série; a série
+ * gravada que não está na consulta aparece à parte, para dar para tirar. Só para usuário: perfil do RM não
+ * tem unidades.
  */
 @Component({
-  selector: 'app-filiais-series',
+  selector: 'app-unidades-series',
   standalone: true,
-  imports: [
-    AlertComponent,
-    CardComponent,
-    CarregandoComponent,
-    EmptyStateComponent,
-    SaeaBadgeComponent,
-    SaeaButtonComponent,
-    SaeaCheckboxComponent,
-    SaeaInputComponent,
-  ],
+  imports: [AlertComponent, CarregandoComponent, SaeaButtonComponent, SaeaCheckboxComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  templateUrl: './filiais-series.component.html',
-  styleUrl: './filiais-series.component.css',
+  templateUrl: './unidades-series.component.html',
+  styleUrl: './unidades-series.component.css',
 })
-export class FiliaisSeriesComponent {
+export class UnidadesSeriesComponent {
   private readonly escopoService = inject(EscopoService);
-  private readonly permissoes = inject(MinhasPermissoesService);
   private readonly toast = inject(ToastService);
   private readonly confirmar = inject(ConfirmDialogService);
   private readonly escopoDoUsuario = inject(EscopoDoUsuarioService);
 
-  /** Gravar pede Alterar na tela de Permissões (o backend confere do mesmo jeito). */
-  protected readonly podeEditar = computed(() => this.permissoes.pode(ROTA_PERMISSOES, 3));
+  readonly usuario = input.required<UsuarioDoPainel>();
+  readonly opcoes = input.required<OpcoesEscopo>();
+  /** O que está gravado para ele (`SEM_RESTRICAO` = vê tudo). */
+  readonly gravado = input<readonly FilialEscopo[]>(SEM_RESTRICAO);
+  /** Gravar pede Editar na tela de Permissões (o backend confere do mesmo jeito). */
+  readonly podeEditar = input(false);
 
-  protected readonly lendo = signal(true);
-  protected readonly erroLeitura = signal<string | null>(null);
-  protected readonly opcoes = signal<OpcoesEscopo>({ filiais: [] });
-  /** Os colaboradores com a restrição gravada no RM. */
-  protected readonly colaboradores = signal<ColaboradorEscopo[]>([]);
-  /** Achado pela busca e ainda sem restrição (some da lista se sair sem gravar). */
-  protected readonly novo = signal<ColaboradorEscopo | null>(null);
-  protected readonly selecionado = signal<string | null>(null);
-  protected readonly rascunho = signal<Rascunho>(new Map());
-  /** Os segmentos abertos (unidade|segmento), para ver as séries. */
-  protected readonly abertos = signal<ReadonlySet<string>>(new Set());
+  /** Gravou: a tela Permissões põe o que o RM devolveu na lista dela. */
+  readonly salvo = output<UnidadesSalvas>();
+  /** A gravação falhou (uma parte pode ter sido gravada): a tela Permissões relê do RM. */
+  readonly falhou = output<string>();
 
-  protected readonly login = signal('');
-  protected readonly buscando = signal(false);
-  protected readonly erroBusca = signal<string | null>(null);
+  /** O usuário, sem diferença de maiúsculas: trocar de usuário volta ao gravado dele. */
+  private readonly cod = computed(() => this.usuario().codUsuario.trim().toLocaleLowerCase('pt-BR'));
 
-  protected readonly gravando = signal<'salvar' | 'remover' | null>(null);
+  /** O rascunho volta ao gravado quando muda o usuário ou o que está gravado para ele. */
+  protected readonly rascunho = linkedSignal<Rascunho>(() => {
+    this.cod();
+    return rascunhoDe(this.gravado());
+  });
+  /** Os segmentos abertos (unidade|segmento), para ver as séries; fecham ao trocar de usuário. */
+  protected readonly abertos = linkedSignal<ReadonlySet<string>>(() => {
+    this.cod();
+    return new Set<string>();
+  });
+
+  readonly gravando = signal<'salvar' | 'remover' | null>(null);
   protected readonly estimativaGravacao = signal(3_000);
 
-  protected readonly estimativaLeitura = ESTIMATIVA_LEITURA_MS;
-
-  /** A lista da esquerda: os gravados e o achado pela busca, por nome. */
-  protected readonly lista = computed(() => {
-    const novo = this.novo();
-    const todos = [...this.colaboradores(), ...(novo && !this.colaboradores().some((c) => mesmo(c.codUsuario, novo.codUsuario)) ? [novo] : [])];
-    return todos.sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
-  });
-
-  protected readonly atual = computed(() => {
-    const cod = this.selecionado();
-    return cod ? (this.lista().find((c) => mesmo(c.codUsuario, cod)) ?? null) : null;
-  });
-
-  /** O que está gravado para o selecionado (o novo ainda não tem nada). */
-  private readonly gravado = computed(() => {
-    const cod = this.selecionado();
-    return cod ? (this.colaboradores().find((c) => mesmo(c.codUsuario, cod))?.filiais ?? []) : [];
-  });
-
-  protected readonly temRestricaoGravada = computed(() => this.gravado().length > 0);
+  readonly temRestricaoGravada = computed(() => this.gravado().length > 0);
 
   /** Mudou alguma coisa desde o que está gravado. */
-  protected readonly mudou = computed(
+  readonly mudou = computed(
     () => JSON.stringify(filiaisDo(this.rascunho())) !== JSON.stringify(filiaisDo(rascunhoDe(this.gravado()))),
   );
 
-  protected readonly nomeDaFilial = computed(() => new Map(this.opcoes().filiais.map((f) => [f.codFilial, f.nome])));
-
   /**
-   * As unidades da tela: as da consulta e, depois, as gravadas para quem está aberto que a consulta não traz
-   * (sem séries para marcar; dá para ver e tirar).
+   * As unidades da tela: as da consulta e, depois, as gravadas (ou marcadas) que a consulta não traz (sem
+   * séries para marcar; dá para ver e tirar).
    */
   protected readonly filiaisDaTela = computed<FilialOpcao[]>(() => {
     const opcoes = this.opcoes().filiais;
@@ -169,88 +152,22 @@ export class FiliaisSeriesComponent {
     return [...opcoes, ...outras];
   });
 
-  constructor() {
-    void this.carregar();
-  }
-
-  async carregar(): Promise<void> {
-    this.lendo.set(true);
-    this.erroLeitura.set(null);
-    try {
-      const { colaboradores, opcoes } = await firstValueFrom(
-        forkJoin({ colaboradores: this.escopoService.colaboradores(), opcoes: this.escopoService.opcoes() }),
-      );
-      this.colaboradores.set(colaboradores);
-      this.opcoes.set(opcoes);
-      // Continua no mesmo colaborador ao recarregar (se ele ainda está na lista).
-      const cod = this.selecionado();
-      if (cod && !this.lista().some((c) => mesmo(c.codUsuario, cod))) this.selecionado.set(null);
-      this.rascunho.set(rascunhoDe(this.gravado()));
-    } catch (e) {
-      this.erroLeitura.set(mensagemDoErro(e, 'Não foi possível carregar as filiais e séries. Tente de novo.'));
-    } finally {
-      this.lendo.set(false);
-    }
-  }
-
-  // ── Colaborador ─────────────────────────────────────────────────────────
-
-  async escolher(codUsuario: string): Promise<void> {
-    if (this.selecionado() && mesmo(this.selecionado()!, codUsuario)) return;
-    if (!(await this.podeSair())) return;
-    this.selecionar(codUsuario);
-  }
-
-  private selecionar(codUsuario: string): void {
-    // O achado pela busca que não foi gravado sai da lista quando se escolhe outro.
-    const novo = this.novo();
-    if (novo && !mesmo(novo.codUsuario, codUsuario)) this.novo.set(null);
-    this.selecionado.set(codUsuario);
-    this.rascunho.set(rascunhoDe(this.gravado()));
-    this.abertos.set(new Set());
-  }
-
-  /** Acha o colaborador pelo login ou CPF e abre a restrição dele (vazia, se ainda não tem). */
-  async buscar(evento?: Event): Promise<void> {
-    evento?.preventDefault();
-    const login = this.login().trim();
-    if (!login || this.buscando()) return;
-    const existente = this.lista().find((c) => mesmo(c.codUsuario, login));
-    if (existente) {
-      await this.escolher(existente.codUsuario);
-      this.login.set('');
-      return;
-    }
-    if (!(await this.podeSair())) return;
-    this.buscando.set(true);
-    this.erroBusca.set(null);
-    try {
-      const usuario = await firstValueFrom(this.escopoService.buscarUsuario(login));
-      if (!usuario) {
-        this.erroBusca.set(`Não achei "${login}" no RM. Confira o login ou o CPF.`);
-        return;
-      }
-      const jaTem = this.colaboradores().find((c) => mesmo(c.codUsuario, usuario.codUsuario));
-      if (!jaTem) this.novo.set({ codUsuario: usuario.codUsuario, nome: usuario.nome || usuario.codUsuario, filiais: [] });
-      this.selecionar(usuario.codUsuario);
-      this.login.set('');
-    } catch (e) {
-      this.erroBusca.set(mensagemDoErro(e, 'Não foi possível buscar agora. Tente de novo.'));
-    } finally {
-      this.buscando.set(false);
-    }
-  }
-
-  /** Com mudanças não gravadas, pergunta antes de trocar de colaborador. */
-  private async podeSair(): Promise<boolean> {
+  /**
+   * Antes de a tela Permissões trocar de usuário: com mudanças não salvas, pergunta (e descarta se sim).
+   * Gravando, não deixa trocar.
+   */
+  async podeSair(): Promise<boolean> {
+    if (this.gravando()) return false;
     if (!this.mudou()) return true;
-    return this.confirmar.confirm({
+    const ok = await this.confirmar.confirm({
       title: 'Descartar as mudanças?',
-      description: `As filiais e séries de ${this.atual()?.nome ?? 'quem está aberto'} ainda não foram salvas.`,
+      description: `As unidades e séries de ${this.usuario().nome} ainda não foram salvas.`,
       confirmLabel: 'Descartar',
       cancelLabel: 'Continuar editando',
       danger: true,
     });
+    if (ok) this.descartar();
+    return ok;
   }
 
   // ── Unidades e séries ───────────────────────────────────────────────────
@@ -329,15 +246,6 @@ export class FiliaisSeriesComponent {
     return resumoDasSeries(filial, cursos, this.foraDaLista(filial).length);
   }
 
-  /** "2 unidades · todas as séries" (na lista da esquerda). */
-  protected resumoDoColaborador(colaborador: ColaboradorEscopo): string {
-    const filiais = colaborador.filiais;
-    if (filiais.length === 0) return 'Sem restrição: vê tudo';
-    const unidades = filiais.length === 1 ? (this.nomeDaFilial().get(filiais[0].codFilial) ?? `Filial ${filiais[0].codFilial}`) : `${filiais.length} unidades`;
-    const todas = filiais.every((f) => f.series.length === 0);
-    return `${unidades} · ${todas ? 'todas as séries' : 'só algumas séries'}`;
-  }
-
   private mudar(fn: (r: Map<number, Map<string, SeriesDoCurso>>) => unknown): void {
     const copia = new Map([...this.rascunho().entries()].map(([f, c]) => [f, new Map(c)]));
     fn(copia);
@@ -353,13 +261,13 @@ export class FiliaisSeriesComponent {
 
   // ── Gravar ──────────────────────────────────────────────────────────────
 
-  protected descartar(): void {
+  descartar(): void {
     this.rascunho.set(rascunhoDe(this.gravado()));
   }
 
   async salvar(): Promise<void> {
-    const atual = this.atual();
-    if (!atual || !this.mudou() || this.gravando() || !this.podeEditar()) return;
+    const usuario = this.usuario();
+    if (!this.mudou() || this.gravando() || !this.podeEditar()) return;
     const filiais = filiaisDo(this.rascunho());
     if (filiais.length === 0) {
       await this.tirarRestricao();
@@ -368,30 +276,30 @@ export class FiliaisSeriesComponent {
     this.gravando.set('salvar');
     this.estimativaGravacao.set(estimativaDaGravacao(this.gravado(), filiais));
     try {
-      const salvo = await firstValueFrom(this.escopoService.salvar(atual.codUsuario, filiais));
-      this.aplicarGravado(atual.codUsuario, salvo);
-      this.toast.success('Filiais e séries salvas', `${atual.nome} passa a ver só o que foi marcado.`);
+      const salvo = await firstValueFrom(this.escopoService.salvar(usuario.codUsuario, filiais));
+      this.salvo.emit({ codUsuario: usuario.codUsuario, colaborador: salvo });
+      this.toast.success('Unidades e séries salvas', `${usuario.nome} passa a ver só o que foi marcado.`);
     } catch (e) {
       this.toast.danger('Não foi possível salvar', mensagemDoErro(e, 'Tente de novo em instantes.'));
-      // Uma parte pode ter sido gravada: relê do RM para a tela mostrar o que vale.
-      await this.recarregarColaboradores();
+      // Uma parte pode ter sido gravada: a tela relê do RM para mostrar o que vale.
+      this.falhou.emit(usuario.codUsuario);
     } finally {
       this.gravando.set(null);
       // Gravou (mesmo que em parte) a de quem está logado: as outras telas passam a valer a nova.
-      void this.escopoDoUsuario.aposGravar(atual.codUsuario);
+      void this.escopoDoUsuario.aposGravar(usuario.codUsuario);
     }
   }
 
   async tirarRestricao(): Promise<void> {
-    const atual = this.atual();
-    if (!atual || this.gravando() || !this.podeEditar()) return;
+    const usuario = this.usuario();
+    if (this.gravando() || !this.podeEditar()) return;
     if (!this.temRestricaoGravada()) {
       this.descartar();
       return;
     }
     const ok = await this.confirmar.confirm({
       title: 'Tirar a restrição?',
-      description: `${atual.nome} volta a ver todas as unidades e séries do Distribuição.`,
+      description: `${usuario.nome} volta a ver todas as unidades e séries do Distribuição.`,
       confirmLabel: 'Tirar a restrição',
       danger: true,
     });
@@ -399,41 +307,17 @@ export class FiliaisSeriesComponent {
     this.gravando.set('remover');
     this.estimativaGravacao.set(estimativaDaGravacao(this.gravado(), []));
     try {
-      await firstValueFrom(this.escopoService.remover(atual.codUsuario));
-      this.aplicarGravado(atual.codUsuario, null);
-      this.toast.success('Restrição tirada', `${atual.nome} volta a ver tudo.`);
+      await firstValueFrom(this.escopoService.remover(usuario.codUsuario));
+      this.salvo.emit({ codUsuario: usuario.codUsuario, colaborador: null });
+      this.toast.success('Restrição tirada', `${usuario.nome} volta a ver tudo.`);
     } catch (e) {
       this.toast.danger('Não foi possível tirar a restrição', mensagemDoErro(e, 'Tente de novo em instantes.'));
-      await this.recarregarColaboradores();
+      this.falhou.emit(usuario.codUsuario);
     } finally {
       this.gravando.set(null);
-      // Gravou (mesmo que em parte) a de quem está logado: as outras telas passam a valer a nova.
-      void this.escopoDoUsuario.aposGravar(atual.codUsuario);
+      void this.escopoDoUsuario.aposGravar(usuario.codUsuario);
     }
   }
-
-  /** Põe na lista o que o RM gravou (null = sem restrição, sai da lista) e mantém o colaborador aberto. */
-  private aplicarGravado(codUsuario: string, salvo: ColaboradorEscopo | null): void {
-    const outros = this.colaboradores().filter((c) => !mesmo(c.codUsuario, codUsuario));
-    const anterior = this.atual();
-    this.colaboradores.set(salvo ? [...outros, salvo] : outros);
-    // Sem restrição, ele continua aberto como "novo" (dá para marcar de novo sem buscar).
-    this.novo.set(salvo ? null : anterior ? { ...anterior, filiais: [] } : null);
-    this.rascunho.set(rascunhoDe(this.gravado()));
-  }
-
-  private async recarregarColaboradores(): Promise<void> {
-    try {
-      this.colaboradores.set(await firstValueFrom(this.escopoService.colaboradores()));
-      this.rascunho.set(rascunhoDe(this.gravado()));
-    } catch {
-      // Fica como estava: o erro já foi mostrado.
-    }
-  }
-}
-
-function mesmo(a: string, b: string): boolean {
-  return a.trim().toLocaleLowerCase('pt-BR') === b.trim().toLocaleLowerCase('pt-BR');
 }
 
 /** Uma série gravada que a consulta não traz para a unidade; `codHabilitacao` null = o curso inteiro. */

@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import { SaeaScreenMeta } from '@sistemas-saea/saea-design-system/permissions';
 import { environment } from '../environments/environment';
 import { authGuard } from './core/auth/auth.guard';
-import { ROTA_FILIAIS_SERIES, ROTA_SEM_ACESSO, podeVerPermissoesGuard, telaLiberadaGuard } from './core/auth/tela-liberada.guard';
+import { ROTA_SEM_ACESSO, telaLiberadaGuard } from './core/auth/tela-liberada.guard';
 import { rotaPermissoes } from './features/permissoes/permissoes.routes';
 
 /**
@@ -99,17 +99,8 @@ export const routes: Routes = [
       ]
     : []),
   // Tela de Permissões (/permissoes), cópia da lib com o padrão "Editar" marcado: só abre com Ver permitido
-  // nela (o backend também confere).
+  // nela (o backend também confere). As unidades e séries de cada usuário ficam numa aba dela.
   rotaPermissoes({ canActivate: guardas }),
-  // Filiais e séries de cada colaborador: no menu do avatar, ao lado de Permissões, e para quem tem Ver nela.
-  // Fora do menu lateral e da lista de Permissões (saeaMenu: false).
-  {
-    path: ROTA_FILIAIS_SERIES,
-    canActivate: [authGuard, podeVerPermissoesGuard],
-    loadComponent: () =>
-      import('./features/filiais-series/filiais-series.component').then((m) => m.FiliaisSeriesComponent),
-    data: { breadcrumb: 'Filiais e séries', saeaMenu: false },
-  },
   // Quem não pode ver nenhuma tela. Fora do menu e da lista de Permissões.
   {
     path: ROTA_SEM_ACESSO,

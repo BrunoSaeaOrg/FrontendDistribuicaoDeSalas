@@ -31,7 +31,6 @@ describe('UserAvatarComponent', () => {
   }
 
   beforeEach(() => {
-    // A novidade das permissões guarda no navegador o que a pessoa já viu.
     localStorage.clear();
     status.set('ok');
     nome.set('BRUNO OLIVEIRA SANTOS');
@@ -107,102 +106,29 @@ describe('UserAvatarComponent', () => {
     expect(itens[0].textContent).toContain('Sair');
   });
 
-  it('com Ver na tela Permissões, o menu tem "Permissões" e "Filiais e séries" antes do Sair e abre as telas', () => {
+  it('com Ver na tela Permissões, o menu tem "Permissões" antes do Sair e abre a tela (as unidades e séries são uma aba dela)', () => {
     podeVerPermissoes.set(true);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
     const itens = () => Array.from(menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
     avatar().click();
     render();
 
-    expect(itens().map((i) => i.textContent?.replace(/\s+/g, ' ').replace(/^\S+ /, '').trim())).toEqual([
-      'Permissões',
-      'Filiais e séries',
-      'Sair',
-    ]);
+    expect(itens().map((i) => i.textContent?.replace(/\s+/g, ' ').replace(/^\S+ /, '').trim())).toEqual(['Permissões', 'Sair']);
 
     itens()[0].click();
     render();
     expect(navegar).toHaveBeenCalledWith('/permissoes');
     expect(menu()).toBeNull();
-
-    avatar().click();
-    render();
-    itens()[1].click();
-    render();
-    expect(navegar).toHaveBeenCalledWith('/filiais-series');
-    expect(menu()).toBeNull();
   });
 
-  describe('novidade das permissões', () => {
-    const ponto = () => el.querySelector('.saea-header-avatar-novidade');
-    const cartao = () => el.querySelector<HTMLElement>('.saea-header-novidade');
-    const botao = (rotulo: string) =>
-      Array.from(cartao()!.querySelectorAll<HTMLButtonElement>('button')).find((b) => b.textContent?.includes(rotulo))!;
-
-    it('sem acesso a Permissões, nem ponto nem cartão', () => {
-      expect(ponto()).toBeNull();
-      avatar().click();
-      render();
-      expect(cartao()).toBeNull();
-    });
-
-    it('com acesso, o ponto pulsa no avatar e o cartão abre no topo do menu com os dias que faltam', () => {
-      podeVerPermissoes.set(true);
-      render();
-      expect(ponto()).not.toBeNull();
-      expect(avatar().getAttribute('aria-label')).toBe('Menu de BRUNO OLIVEIRA SANTOS (tem novidade)');
-
-      avatar().click();
-      render();
-      const texto = cartao()!.textContent!.replace(/\s+/g, ' ');
-      expect(texto).toContain('Novidade');
-      expect(texto).toContain('Você tem acesso às Permissões');
-      expect(texto).toContain('Este aviso fica aqui por mais 7 dias.');
-      expect(menu()!.firstElementChild).toBe(cartao());
-      // Ver o cartão não encerra: ele volta na próxima abertura do menu.
-      document.body.click();
-      render();
-      avatar().click();
-      render();
-      expect(cartao()).not.toBeNull();
-    });
-
-    it('"Agora não" tira o cartão e o ponto, e o menu continua aberto', () => {
-      podeVerPermissoes.set(true);
-      avatar().click();
-      render();
-      botao('Agora não').click();
-      render();
-      expect(cartao()).toBeNull();
-      expect(ponto()).toBeNull();
-      expect(menu()).not.toBeNull();
-      expect(avatar().getAttribute('aria-label')).toBe('Menu de BRUNO OLIVEIRA SANTOS');
-    });
-
-    it('"Abrir Permissões" abre a tela e encerra a novidade', () => {
-      podeVerPermissoes.set(true);
-      const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      avatar().click();
-      render();
-      botao('Abrir Permissões').click();
-      render();
-      expect(navegar).toHaveBeenCalledWith('/permissoes');
-      expect(menu()).toBeNull();
-      expect(ponto()).toBeNull();
-      expect(localStorage.getItem('distribuicao.novidadePermissoes.encerrada.bruno.oliveira')).toBe('1');
-    });
-
-    it('abrir Filiais e séries pelo item do menu também encerra', () => {
-      podeVerPermissoes.set(true);
-      vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-      avatar().click();
-      render();
-      Array.from(menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'))
-        .find((b) => b.textContent?.includes('Filiais e séries'))!
-        .click();
-      render();
-      expect(ponto()).toBeNull();
-    });
+  it('o avatar não tem mais o aviso de novidade (ele foi para o sino do cabeçalho)', () => {
+    podeVerPermissoes.set(true);
+    render();
+    expect(el.querySelector('.saea-header-avatar-novidade')).toBeNull();
+    expect(avatar().getAttribute('aria-label')).toBe('Menu de BRUNO OLIVEIRA SANTOS');
+    avatar().click();
+    render();
+    expect(el.querySelector('.saea-header-novidade')).toBeNull();
   });
 
   it('o menu fecha ao clicar fora e com Esc', () => {

@@ -1,9 +1,10 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject, input, output, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Router, Routes } from '@angular/router';
 import {
   SaeaAlertComponent,
+  SaeaBadgeComponent,
   SaeaButtonComponent,
   SaeaCardComponent,
   SaeaCheckboxComponent,
@@ -16,9 +17,20 @@ import {
   SaeaSelectOption,
   SaeaSkeletonComponent,
   SaeaSpinnerComponent,
+  SaeaTab,
+  SaeaTabsComponent,
 } from '@sistemas-saea/saea-design-system';
 import { EMPTY, catchError, defaultIfEmpty, forkJoin, of, switchMap, tap } from 'rxjs';
+import {
+  ColaboradorEscopo,
+  EscopoService,
+  FilialEscopo,
+  OpcoesEscopo,
+  UsuarioDaFilial,
+  mensagemDoErro,
+} from '../../core/services/escopo.service';
 import { ToastService } from '../../core/services/toast.service';
+import { SEM_RESTRICAO, UnidadesSalvas, UnidadesSeriesComponent, UsuarioDoPainel } from './unidades-series/unidades-series.component';
 import {
   SAEA_ACCESS_TYPES,
   SAEA_PERMISSIONS_CONFIG,
@@ -43,6 +55,14 @@ import {
 
 type LoadState = 'loading' | 'ready' | 'error' | 'denied';
 type OptionsState = 'idle' | 'loading' | 'ready' | 'error';
+
+/** As abas de um usuário: o acesso às telas e as unidades e séries que ele vê. Perfil do RM só tem Telas. */
+type Aba = 'telas' | 'unidades';
+
+const ABAS: SaeaTab[] = [
+  { value: 'telas', label: 'Telas', icon: 'dashboard' },
+  { value: 'unidades', label: 'Unidades e séries', icon: 'apartment' },
+];
 
 /** Os três níveis de acesso de uma tela, na ordem dos botões. */
 type Level = 'hide' | 'view' | 'edit';
@@ -144,6 +164,11 @@ interface ScopeEdit {
  * - cada gravação dá retorno na linha: um destaque na cor do nível que apaga sozinho e o selo "Salvo",
  *   "Voltou ao padrão" ou "Não salvou", anunciado ao leitor de tela; o "Todas:" do grupo também dá um toast.
  * - sem o aviso "Você pode ver as permissões, mas não alterá-las" (quem só vê tem os botões desativados).
+ * - no cartão Usuário, a Unidade antes do Usuário: escolhida a unidade, o select traz todos os usuários
+ *   dela (funcionários, pela consulta API.PERM.USUFIL), com o cargo; sem unidade, quem já tem regra.
+ * - a faixa de quem mostra o resumo ("8 de 10 telas", "Vê só 2 unidades"), e o usuário tem duas abas: Telas
+ *   (os níveis de sempre, cada clique grava) e Unidades e séries (a antiga tela Filiais e séries, que grava
+ *   pelo "Salvar unidades"; ver `UnidadesSeriesComponent`). Perfil do RM só tem as telas.
  * O botão "Onde vale" (restrição por filial e curso) está desligado no app.config (`restrictions: false`).
  * O selector continua o da lib: o styles.css do app estica a tela pela tag.
  *
@@ -163,6 +188,7 @@ interface ScopeEdit {
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     SaeaAlertComponent,
+    SaeaBadgeComponent,
     SaeaButtonComponent,
     SaeaCardComponent,
     SaeaCheckboxComponent,
@@ -174,6 +200,8 @@ interface ScopeEdit {
     SaeaSelectComponent,
     SaeaSkeletonComponent,
     SaeaSpinnerComponent,
+    SaeaTabsComponent,
+    UnidadesSeriesComponent,
   ],
   host: { class: 'saea-permissions-page' },
   template: `
@@ -183,10 +211,10 @@ interface ScopeEdit {
       title="Permissões"
       [subtitle]="
         bySystem
-          ? 'Escolha um sistema do RM e um perfil dele, ou um usuário, e marque o que ele pode fazer em cada tela.'
+          ? 'Escolha um sistema do RM e um perfil dele, ou um usuário, e marque o que ele pode fazer em cada tela e, para usuário, em quais unidades e séries.'
           : withProfiles
-          ? 'Escolha um perfil do RM ou um usuário e marque o que ele pode fazer em cada tela.'
-          : 'Escolha um usuário e marque o que ele pode fazer em cada tela.'
+          ? 'Escolha um perfil do RM ou um usuário e marque o que ele pode fazer em cada tela e, para usuário, em quais unidades e séries.'
+          : 'Escolha um usuário e marque o que ele pode fazer em cada tela e em quais unidades e séries.'
       "
     >
       <div class="saea-permissions__content">
@@ -221,7 +249,11 @@ interface ScopeEdit {
               <saea-alert tone="danger" dismissible (closed)="saveError.set(null)">{{ erro }}</saea-alert>
             }
 
-            <!-- Quem recebe o acesso: o cartão do perfil do RM ou o do usuário; o que está em uso fica destacado. -->
+            <!--
+              Quem recebe o acesso: o cartão do perfil do RM ou o do usuário; o que está em uso fica destacado.
+              Recriado (chave) quando a troca é cancelada, para os selects voltarem a quem está escolhido.
+            -->
+            @for (chave of [chaveDoSeletor()]; track chave) {
             <div class="saea-permissions__bar" [class.saea-permissions__bar--single]="!withProfiles">
               @if (withProfiles) {
                 <section
@@ -256,7 +288,7 @@ interface ScopeEdit {
                             : 'Escolha o perfil'
                       "
                       [options]="profileOptions()"
-                      [disabled]="bySystem && !systemCode()"
+                      [disabled]="(bySystem && !systemCode()) || trocaTravada()"
                       [value]="selected()?.kind === 'profile' ? selectedKey() : null"
                       (valueChange)="selectSubject($event, 'profile')"
                     />
@@ -272,13 +304,27 @@ interface ScopeEdit {
                 <h4 class="saea-permissions__picker-title" id="saea-permissions-picker-user">
                   <span class="material-icons" aria-hidden="true">person</span> Usuário
                 </h4>
-                <div class="saea-permissions__picker-fields">
+                <!-- A unidade antes do usuário: escolhida, o select traz todos os usuários dela. -->
+                <div class="saea-permissions__picker-fields saea-permissions__picker-fields--user">
+                  <saea-select
+                    class="saea-permissions__unit"
+                    label="Unidade"
+                    icon="apartment"
+                    [placeholder]="unidadePlaceholder()"
+                    [options]="unidadeOptions()"
+                    [disabled]="escopoEstado() !== 'ready' || trocaTravada()"
+                    [value]="unidadeValor()"
+                    (valueChange)="escolherUnidade($event)"
+                  />
                   <saea-select
                     class="saea-permissions__subject"
                     label="Usuário"
                     icon="person"
-                    placeholder="Escolha o usuário"
-                    [options]="userOptions()"
+                    [placeholder]="usuarioPlaceholder()"
+                    [helper]="unidade() === null ? 'Quem já tem regra. Escolha a unidade para ver todos dela.' : undefined"
+                    [error]="erroUsuarios()"
+                    [options]="usuarioOptions()"
+                    [disabled]="lendoUsuarios() || trocaTravada()"
                     [value]="selected()?.kind === 'user' ? selectedKey() : null"
                     (valueChange)="selectSubject($event, 'user')"
                   />
@@ -286,12 +332,12 @@ interface ScopeEdit {
                     <form class="saea-permissions__find" (submit)="$event.preventDefault(); findUser()">
                       <saea-input
                         class="saea-permissions__find-input"
-                        label="Adicionar"
+                        label="Ou pelo login ou CPF"
                         placeholder="Login ou CPF"
                         icon="person_search"
                         [value]="userQuery()"
                         [error]="userError()"
-                        [disabled]="searching()"
+                        [disabled]="searching() || trocaTravada()"
                         (valueChange)="userQuery.set($event); userError.set(null)"
                       />
                       <button
@@ -300,7 +346,7 @@ interface ScopeEdit {
                         variant="secondary"
                         icon="person_add"
                         aria-label="Adicionar usuário"
-                        [disabled]="!userQuery().trim() || searching()"
+                        [disabled]="!userQuery().trim() || searching() || trocaTravada()"
                       >
                         Adicionar
                       </button>
@@ -309,6 +355,7 @@ interface ScopeEdit {
                 </div>
               </section>
             </div>
+            }
 
             @if (screens().length === 0) {
               <saea-empty-state
@@ -322,20 +369,53 @@ interface ScopeEdit {
                 [title]="withProfiles ? 'Escolha um perfil ou um usuário' : 'Escolha um usuário'"
                 [description]="
                   access().canEdit
-                    ? 'Escolha na lista quem já tem regras, ou busque outro pelo login ou CPF em Adicionar. As telas do app aparecem aqui, cada uma com Ocultar, Ver e Editar.'
+                    ? 'Escolha na lista quem já tem regras (ou a unidade, para ver todos dela), ou busque outro pelo login ou CPF. As telas do app aparecem aqui, cada uma com Ocultar, Ver e Editar.'
                     : 'Ninguém tem regras ainda. As telas do app aparecem aqui, cada uma com Ocultar, Ver e Editar.'
                 "
               />
             } @else {
-              <section class="saea-permissions__access" [attr.aria-label]="'Acesso de ' + subjectLabel(selected()!) + ' às telas'">
-                <div class="saea-permissions__access-head">
-                  <!-- De quem é o acesso que aparece embaixo. -->
+              @let doUsuario = selected()!.kind === 'user';
+              <section class="saea-permissions__access" [attr.aria-label]="'Acesso de ' + subjectLabel(selected()!)">
+                <!-- De quem é o acesso que aparece embaixo, e o resumo das duas partes. -->
+                <div class="saea-permissions__who-bar">
                   <h3 class="saea-permissions__who">
                     <!-- &ngsp;: um espaço de verdade entre as partes, para o leitor de tela e para quem copia. -->
                     <span class="saea-permissions__who-kind">{{ selected()!.kind === 'profile' ? 'Perfil do RM' : 'Usuário' }}</span>&ngsp;
                     <span class="saea-permissions__who-name">{{ selected()!.nome }}</span>&ngsp;
                     <span class="saea-permissions__who-extra">{{ subjectExtra(selected()!) }}</span>
                   </h3>
+                  <span class="saea-permissions__chips">
+                    <saea-badge tone="info">{{ resumoDasTelas() }}</saea-badge>
+                    @if (doUsuario && escopoEstado() === 'ready') {
+                      @let unidades = unidadesGravadas().length;
+                      @if (unidades > 0) {
+                        <saea-badge tone="warning">Vê só {{ unidades }} {{ unidades === 1 ? 'unidade' : 'unidades' }}</saea-badge>
+                      } @else {
+                        <saea-badge tone="success">Vê todas as unidades</saea-badge>
+                      }
+                    }
+                  </span>
+                </div>
+
+                <!-- Usuário: Telas e Unidades e séries. Os dois painéis ficam montados: trocar de aba não perde o rascunho. -->
+                @if (doUsuario) {
+                  <saea-tabs
+                    class="saea-permissions__tabs"
+                    [tabs]="abas"
+                    [active]="abaAtiva()"
+                    (activeChange)="escolherAba($event)"
+                    [ariaLabel]="'O que ' + selected()!.nome + ' pode'"
+                    idPrefix="saea-permissions"
+                  />
+                }
+                <div
+                  class="saea-permissions__panel"
+                  [hidden]="abaAtiva() !== 'telas'"
+                  [attr.role]="doUsuario ? 'tabpanel' : null"
+                  [attr.id]="doUsuario ? 'saea-permissions-panel-telas' : null"
+                  [attr.aria-labelledby]="doUsuario ? 'saea-permissions-tab-telas' : null"
+                >
+                <div class="saea-permissions__access-head">
                   <p class="saea-permissions__legend">
                     <strong>Ver</strong> consulta sem alterar · <strong>Editar</strong> consulta e altera ·
                     <strong>Ocultar</strong> não aparece no menu
@@ -450,6 +530,43 @@ interface ScopeEdit {
                     </section>
                   }
                 </div>
+                </div>
+
+                @if (doUsuario) {
+                  <div
+                    class="saea-permissions__panel"
+                    [hidden]="abaAtiva() !== 'unidades'"
+                    role="tabpanel"
+                    id="saea-permissions-panel-unidades"
+                    aria-labelledby="saea-permissions-tab-unidades"
+                  >
+                    @switch (escopoEstado()) {
+                      @case ('ready') {
+                        <app-unidades-series
+                          [usuario]="usuarioDoPainel()!"
+                          [opcoes]="opcoesEscopo()"
+                          [gravado]="unidadesGravadas()"
+                          [podeEditar]="access().canEdit"
+                          (salvo)="aoSalvarUnidades($event)"
+                          (falhou)="recarregarColaboradores()"
+                        />
+                      }
+                      @case ('error') {
+                        <div class="saea-permissions__escopo-erro">
+                          <saea-alert tone="danger">{{ escopoErro() }}</saea-alert>
+                          <button saea-button size="sm" variant="secondary" icon="refresh" (click)="carregarEscopo()">Tentar de novo</button>
+                        </div>
+                      }
+                      @default {
+                        <div class="saea-permissions__skeleton" aria-busy="true" aria-label="Lendo as unidades e séries no RM">
+                          <saea-skeleton width="60%" height="16px" />
+                          <saea-skeleton width="100%" height="48px" radius="var(--radius-sm)" />
+                          <saea-skeleton width="100%" height="48px" radius="var(--radius-sm)" />
+                        </div>
+                      }
+                    }
+                  </div>
+                }
               </section>
             }
           }
@@ -556,21 +673,23 @@ interface ScopeEdit {
       list-style: none;
     }
     /* ── Quem recebe o acesso: dois cartões, "ou" no meio ─────────────── */
+    /* O cartão do usuário tem três campos (unidade, usuário, login ou CPF): fica com o dobro do espaço. */
     .saea-permissions__bar {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 2fr);
       align-items: stretch;
       gap: var(--sp-3);
     }
     .saea-permissions__bar--single {
       grid-template-columns: minmax(0, 1fr);
-      max-width: 720px;
+      max-width: 960px;
     }
     .saea-permissions__picker {
       display: flex;
       flex-direction: column;
       gap: var(--sp-3);
       min-width: 0;
+      container-type: inline-size;
       padding: var(--sp-4);
       border: 1px solid var(--saea-border);
       border-radius: var(--radius-sm);
@@ -608,6 +727,15 @@ interface ScopeEdit {
       grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
       align-items: start;
       gap: var(--sp-3);
+    }
+    /* Unidade, Usuário e o login ou CPF lado a lado; no cartão estreito, um embaixo do outro. */
+    .saea-permissions__picker-fields--user {
+      grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr) minmax(0, 1.2fr);
+    }
+    @container (max-width: 680px) {
+      .saea-permissions__picker-fields--user {
+        grid-template-columns: minmax(0, 1fr);
+      }
     }
     .saea-permissions__or {
       align-self: center;
@@ -650,16 +778,45 @@ interface ScopeEdit {
       flex-direction: column;
       gap: var(--sp-2);
     }
-    /* A faixa de quem: "PERFIL DO RM  Coordenação  TOTVS Educacional". */
+    /* As abas: os dois painéis ficam montados; o escondido sai da tela (o display do painel venceria o hidden). */
+    .saea-permissions__panel {
+      display: flex;
+      flex-direction: column;
+      gap: var(--sp-3);
+      min-width: 0;
+    }
+    .saea-permissions__panel[hidden] {
+      display: none;
+    }
+    .saea-permissions__escopo-erro {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: var(--sp-3);
+    }
+    /* A faixa de quem: "PERFIL DO RM  Coordenação  TOTVS Educacional", com o resumo à direita. */
+    .saea-permissions__who-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--sp-2) var(--sp-4);
+      padding: var(--sp-3) var(--sp-4);
+      border-radius: var(--radius-sm);
+      background: color-mix(in srgb, var(--saea-primary-strong) 10%, var(--saea-surface));
+    }
+    .saea-permissions__chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--sp-2);
+    }
     .saea-permissions__who {
       display: flex;
       flex-wrap: wrap;
       align-items: baseline;
       gap: var(--sp-1) var(--sp-3);
+      min-width: 0;
       margin: 0;
-      padding: var(--sp-3) var(--sp-4);
-      border-radius: var(--radius-sm);
-      background: color-mix(in srgb, var(--saea-primary-strong) 10%, var(--saea-surface));
       font-size: var(--fs-base);
       font-weight: 400;
       line-height: 1.35;
@@ -1122,13 +1279,41 @@ export class PermissoesComponent {
   protected readonly scopeSaving = signal(false);
   protected readonly scopeError = signal<string | null>(null);
 
+  // ── Unidades e séries (restrição "Filiais e séries", backend /api/escopo) ────────────────────────
+
+  private readonly escopo = inject(EscopoService);
+  protected readonly abas = ABAS;
+  /** A aba escolhida; continua a mesma ao trocar de usuário (dá para passar por vários na mesma aba). */
+  private readonly aba = signal<Aba>('telas');
+  /** Perfil do RM só tem as telas. */
+  protected readonly abaAtiva = computed<Aba>(() => (this.selected()?.kind === 'user' ? this.aba() : 'telas'));
+
+  /** As unidades e séries para marcar e quem tem a restrição: lidas uma vez, junto com as regras. */
+  protected readonly escopoEstado = signal<OptionsState>('idle');
+  protected readonly escopoErro = signal<string | null>(null);
+  protected readonly opcoesEscopo = signal<OpcoesEscopo>({ filiais: [], unidades: [] });
+  private readonly colaboradoresEscopo = signal<ColaboradorEscopo[]>([]);
+
+  /** A unidade do cartão Usuário: null = o select mostra quem já tem regra. */
+  protected readonly unidade = signal<number | null>(null);
+  /** Os usuários de cada unidade já lidos (API.PERM.USUFIL), para não ler de novo ao voltar a ela. */
+  private readonly usuariosPorUnidade = signal<ReadonlyMap<number, UsuarioDaFilial[]>>(new Map());
+  protected readonly lendoUsuarios = signal(false);
+  protected readonly erroUsuarios = signal<string | null>(null);
+
+  /** Muda quando uma troca de quem é cancelada: recria os selects, que voltam a quem está escolhido. */
+  protected readonly chaveDoSeletor = signal(0);
+  private readonly painelUnidades = viewChild(UnidadesSeriesComponent);
+  /** Gravando as unidades e séries: não dá para trocar de quem até terminar. */
+  protected readonly trocaTravada = computed(() => !!this.painelUnidades()?.gravando());
+
   /**
-   * Quem já tem regra primeiro (por nome), depois os usuários achados e os perfis do RM. Só por usuário
-   * (o padrão), as regras de perfil ficam de fora da lista; com o select de sistema, só entram os perfis
-   * do sistema escolhido.
+   * Quem já tem regra primeiro (por nome): regra numa tela ou a restrição de unidades. Depois os usuários
+   * achados e os perfis do RM. Só por usuário (o padrão), as regras de perfil ficam de fora da lista; com o
+   * select de sistema, só entram os perfis do sistema escolhido.
    */
   private readonly subjects = computed(() => {
-    const all = new Map<string, { subject: SaeaPermissionSubject; screens: Set<string> }>();
+    const all = new Map<string, { subject: SaeaPermissionSubject; screens: Set<string>; unidades: number }>();
     const system = this.systemCode()?.trim().toLowerCase() ?? null;
     for (const rule of this.rules()) {
       if (rule.subject.kind === 'profile') {
@@ -1136,28 +1321,37 @@ export class PermissoesComponent {
         if (this.bySystem && rule.subject.codSistema.trim().toLowerCase() !== system) continue;
       }
       const key = saeaSubjectKey(rule.subject);
-      const entry = all.get(key) ?? { subject: rule.subject, screens: new Set<string>() };
+      const entry = all.get(key) ?? { subject: rule.subject, screens: new Set<string>(), unidades: 0 };
       entry.screens.add(screenKey(rule.screenId));
+      all.set(key, entry);
+    }
+    for (const colaborador of this.colaboradoresEscopo()) {
+      const subject: SaeaUserSubject = { kind: 'user', codUsuario: colaborador.codUsuario, nome: colaborador.nome || colaborador.codUsuario };
+      const key = saeaSubjectKey(subject);
+      const entry = all.get(key) ?? { subject, screens: new Set<string>(), unidades: 0 };
+      entry.unidades = colaborador.filiais.length;
       all.set(key, entry);
     }
     for (const subject of [...this.foundUsers(), ...this.profiles()]) {
       const key = saeaSubjectKey(subject);
-      if (!all.has(key)) all.set(key, { subject, screens: new Set() });
+      if (!all.has(key)) all.set(key, { subject, screens: new Set(), unidades: 0 });
     }
-    return [...all.values()].sort(
-      (a, b) =>
-        Number(b.screens.size > 0) - Number(a.screens.size > 0) || a.subject.nome.localeCompare(b.subject.nome, 'pt-BR'),
-    );
+    const temRegra = (e: { screens: Set<string>; unidades: number }) => Number(e.screens.size > 0 || e.unidades > 0);
+    return [...all.values()].sort((a, b) => temRegra(b) - temRegra(a) || a.subject.nome.localeCompare(b.subject.nome, 'pt-BR'));
   });
 
   protected readonly subjectOptions = computed<SaeaSelectOption[]>(() =>
-    this.subjects().map(({ subject, screens }) => ({
-      value: saeaSubjectKey(subject),
-      // No select de perfil, o "Perfil" na frente do nome sobra.
-      label: `${subject.kind === 'profile' ? subject.nome : this.subjectLabel(subject)}${
-        screens.size ? ` · ${screens.size} ${screens.size === 1 ? 'tela' : 'telas'}` : ''
-      }`,
-    })),
+    this.subjects().map(({ subject, screens, unidades }) => {
+      const partes = [
+        screens.size ? `${screens.size} ${screens.size === 1 ? 'tela' : 'telas'}` : '',
+        unidades ? `${unidades} ${unidades === 1 ? 'unidade' : 'unidades'}` : '',
+      ].filter(Boolean);
+      return {
+        value: saeaSubjectKey(subject),
+        // No select de perfil, o "Perfil" na frente do nome sobra.
+        label: `${subject.kind === 'profile' ? subject.nome : this.subjectLabel(subject)}${partes.length ? ` · ${partes.join(' · ')}` : ''}`,
+      };
+    }),
   );
 
   /** Os perfis do select Perfil (os do sistema escolhido, quando há o select de sistema). */
@@ -1202,6 +1396,69 @@ export class PermissoesComponent {
   });
 
   protected readonly skeletonRows = computed(() => Array.from({ length: Math.min(this.screens().length, 5) || 3 }));
+
+  /** "8 de 10 telas": as que ele abre (Ver ou Editar, gravado ou padrão) de todas as do app. */
+  protected readonly resumoDasTelas = computed(() => {
+    const rows = this.groups().flatMap((g) => g.rows);
+    const abre = rows.filter((r) => r.shown === 'view' || r.shown === 'edit').length;
+    return `${abre} de ${rows.length} ${rows.length === 1 ? 'tela' : 'telas'}`;
+  });
+
+  /** As unidades e séries gravadas do usuário escolhido (`SEM_RESTRICAO` = vê tudo; perfil não tem). */
+  protected readonly unidadesGravadas = computed<readonly FilialEscopo[]>(() => {
+    const subject = this.selected();
+    if (subject?.kind !== 'user') return SEM_RESTRICAO;
+    const cod = subject.codUsuario.trim().toLowerCase();
+    return this.colaboradoresEscopo().find((c) => c.codUsuario.trim().toLowerCase() === cod)?.filiais ?? SEM_RESTRICAO;
+  });
+
+  protected readonly usuarioDoPainel = computed<UsuarioDoPainel | null>(() => {
+    const subject = this.selected();
+    return subject?.kind === 'user' ? { codUsuario: subject.codUsuario, nome: subject.nome } : null;
+  });
+
+  protected readonly unidadeOptions = computed<SaeaSelectOption[]>(() =>
+    this.opcoesEscopo().unidades.map((u) => ({ value: String(u.codFilial), label: u.nome })),
+  );
+
+  protected readonly unidadeValor = computed(() => {
+    const cod = this.unidade();
+    return cod === null ? null : String(cod);
+  });
+
+  protected readonly unidadePlaceholder = computed(() => {
+    switch (this.escopoEstado()) {
+      case 'ready':
+        return 'Todas · quem já tem regra';
+      case 'error':
+        return 'Unidades indisponíveis';
+      default:
+        return 'Carregando as unidades…';
+    }
+  });
+
+  /** Os usuários da unidade escolhida (com o cargo); sem unidade, quem já tem regra e os achados pela busca. */
+  private readonly usuariosDaUnidade = computed<UsuarioDaFilial[] | null>(() => {
+    const cod = this.unidade();
+    return cod === null ? null : (this.usuariosPorUnidade().get(cod) ?? []);
+  });
+
+  protected readonly usuarioOptions = computed<SaeaSelectOption[]>(() => {
+    const daUnidade = this.usuariosDaUnidade();
+    if (!daUnidade) return this.userOptions();
+    return daUnidade.map((u) => ({
+      value: saeaSubjectKey({ kind: 'user', codUsuario: u.codUsuario, nome: u.nome }),
+      label: u.funcao ? `${u.nome} · ${u.funcao}` : u.nome,
+    }));
+  });
+
+  protected readonly usuarioPlaceholder = computed(() => {
+    if (this.lendoUsuarios()) return 'Carregando os usuários…';
+    if (this.erroUsuarios()) return 'Não foi possível ler';
+    const daUnidade = this.usuariosDaUnidade();
+    if (daUnidade && daUnidade.length === 0) return 'Ninguém desta unidade no RM';
+    return 'Escolha o usuário';
+  });
 
   constructor() {
     this.load();
@@ -1248,6 +1505,8 @@ export class PermissoesComponent {
           this.state.set('ready');
           if (!this.selected()) this.selectedKey.set(this.subjectOptions()[0]?.value ?? null);
           this.syncScreens();
+          // As unidades e séries vêm à parte: as telas não esperam por elas (nem caem se elas falharem).
+          this.carregarEscopo();
         },
         error: () => this.state.set('error'),
       });
@@ -1337,12 +1596,98 @@ export class PermissoesComponent {
 
   /**
    * Escolhe um perfil ou um usuário: um de cada vez, então o outro select fica vazio. Voltar um
-   * select para o vazio só tira a escolha se ela era dele.
+   * select para o vazio só tira a escolha se ela era dele. Com unidades e séries não salvas de quem está
+   * aberto, pergunta antes; se a pessoa continua editando, os selects voltam a ele.
    */
-  protected selectSubject(key: string | null, kind?: SaeaPermissionSubject['kind']): void {
+  protected async selectSubject(key: string | null, kind?: SaeaPermissionSubject['kind']): Promise<void> {
     if (!key && kind && this.selected()?.kind !== kind) return;
+    const painel = this.painelUnidades();
+    if (key !== this.selectedKey() && painel && (painel.mudou() || painel.gravando()) && !(await painel.podeSair())) {
+      this.chaveDoSeletor.update((n) => n + 1);
+      return;
+    }
+    if (key) this.lembrarUsuarioDaUnidade(key);
     this.selectedKey.set(key);
     this.saveError.set(null);
+  }
+
+  /** O usuário escolhido na lista da unidade entra na lista de quem dá para escolher (como os achados pela busca). */
+  private lembrarUsuarioDaUnidade(key: string): void {
+    if (this.subjects().some((s) => saeaSubjectKey(s.subject) === key)) return;
+    const usuario = this.usuariosDaUnidade()?.find((u) => saeaSubjectKey({ kind: 'user', codUsuario: u.codUsuario, nome: u.nome }) === key);
+    if (usuario) this.foundUsers.update((list) => [...list, { kind: 'user', codUsuario: usuario.codUsuario, nome: usuario.nome }]);
+  }
+
+  protected escolherAba(valor: string | undefined): void {
+    if (valor === 'telas' || valor === 'unidades') this.aba.set(valor);
+  }
+
+  // ── Unidades e séries ───────────────────────────────────────────────────
+
+  /** Lê as unidades e séries para marcar e quem tem a restrição (só quem vê Permissões chega aqui). */
+  protected carregarEscopo(): void {
+    this.escopoEstado.set('loading');
+    this.escopoErro.set(null);
+    forkJoin({ colaboradores: this.escopo.colaboradores(), opcoes: this.escopo.opcoes() })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ colaboradores, opcoes }) => {
+          this.colaboradoresEscopo.set(colaboradores);
+          this.opcoesEscopo.set(opcoes);
+          this.escopoEstado.set('ready');
+        },
+        error: (e: unknown) => {
+          this.escopoErro.set(mensagemDoErro(e, 'Não foi possível ler as unidades e séries no RM. Tente de novo.'));
+          this.escopoEstado.set('error');
+        },
+      });
+  }
+
+  /** Gravou: o que o RM devolveu passa a ser o gravado (null = sem restrição, sai da lista). */
+  protected aoSalvarUnidades({ codUsuario, colaborador }: UnidadesSalvas): void {
+    const cod = codUsuario.trim().toLowerCase();
+    const outros = this.colaboradoresEscopo().filter((c) => c.codUsuario.trim().toLowerCase() !== cod);
+    this.colaboradoresEscopo.set(colaborador ? [...outros, colaborador] : outros);
+  }
+
+  /** A gravação falhou no meio: relê quem tem a restrição, para a aba mostrar o que vale. */
+  protected recarregarColaboradores(): void {
+    this.escopo
+      .colaboradores()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (colaboradores) => this.colaboradoresEscopo.set(colaboradores),
+        error: () => undefined, // fica como estava: o erro já foi mostrado
+      });
+  }
+
+  /**
+   * Escolhe a unidade do cartão Usuário e lê os usuários dela (uma vez por unidade). Trocar de unidade antes
+   * de a resposta chegar ignora a resposta velha.
+   */
+  protected escolherUnidade(valor: string | null): void {
+    const cod = valor ? Number(valor) : null;
+    this.unidade.set(cod);
+    this.erroUsuarios.set(null);
+    if (cod === null || this.usuariosPorUnidade().has(cod)) {
+      this.lendoUsuarios.set(false);
+      return;
+    }
+    this.lendoUsuarios.set(true);
+    this.escopo
+      .usuariosDaFilial(cod)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (usuarios) => {
+          this.usuariosPorUnidade.update((mapa) => new Map(mapa).set(cod, usuarios));
+          if (this.unidade() === cod) this.lendoUsuarios.set(false);
+        },
+        error: (e: unknown) => {
+          if (this.unidade() !== cod) return;
+          this.lendoUsuarios.set(false);
+          this.erroUsuarios.set(mensagemDoErro(e, 'Não foi possível ler os usuários da unidade. Busque pelo login ou CPF.'));
+        },
+      });
   }
 
   protected findUser(): void {
@@ -1362,7 +1707,9 @@ export class PermissoesComponent {
           }
           const key = saeaSubjectKey(user);
           if (!this.subjects().some((s) => saeaSubjectKey(s.subject) === key)) this.foundUsers.update((list) => [...list, user]);
-          this.selectSubject(key);
+          // Achado pela busca: o select Usuário volta para "quem já tem regra", onde ele agora está.
+          this.escolherUnidade(null);
+          void this.selectSubject(key);
           this.userQuery.set('');
         },
         error: () => {
