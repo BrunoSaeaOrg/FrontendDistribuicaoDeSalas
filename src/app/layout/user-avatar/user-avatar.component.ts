@@ -13,13 +13,16 @@ import { AuthService } from '../../core/auth/auth.service';
 import { BreakpointService } from '../../core/services/breakpoint.service';
 import { LAYOUTS, LayoutApp, LayoutService } from '../../core/services/layout.service';
 import { MinhasPermissoesService, ROTA_PERMISSOES } from '../../core/services/minhas-permissoes.service';
-import { UsuarioService } from '../../core/services/usuario.service';
+import { UsuarioService, iniciaisDoNome, nomeDoLogin } from '../../core/services/usuario.service';
+import { ROTA_PERFIL } from '../../features/perfil/perfil.routes';
 
 /**
  * Avatar de quem está logado, com o "Sair" dentro (o mesmo jeito do portal SAEA): clicar na
  * foto abre o menu. A tela de Permissões fica aqui, e não no menu lateral, para quem tem Ver nela
  * (como o saea-auth-header da lib, desde a 0.11). A foto vem da FV.APP.DESKUSER; sem ela, ficam as iniciais. Vai logo
  * depois do switch de tema, no cabeçalho do desktop e no do celular.
+ *
+ * "Meu perfil" abre a tela com os dados do cadastro e a biometria (os aparelhos que entram com a digital ou o Face ID).
  *
  * As novidades (inclusive a de Permissões) ficam no sino do cabeçalho (layout/novidades).
  */
@@ -62,6 +65,9 @@ import { UsuarioService } from '../../core/services/usuario.service';
           }
           <div class="saea-header-menu-divisor" role="separator"></div>
         }
+        <button type="button" role="menuitem" (click)="abrirPerfil()">
+          <mat-icon>account_circle</mat-icon> Meu perfil
+        </button>
         @if (minhasPermissoes.podeVerPermissoes()) {
           <!-- As unidades e séries de cada usuário ficam numa aba de Permissões. -->
           <button type="button" role="menuitem" (click)="abrirPermissoes()">
@@ -105,26 +111,11 @@ export class UserAvatarComponent {
    */
   readonly iniciais = computed(() => {
     if (this.usuario.status() === 'carregando') return '';
-    const partes = this.nomeCompleto().split(/\s+/).filter(Boolean);
-    if (!partes.length) return '';
-    const letras = partes.length > 1 ? partes[0][0] + partes[partes.length - 1][0] : partes[0].slice(0, 2);
-    return letras.toLocaleUpperCase('pt-BR');
+    return iniciaisDoNome(this.nomeCompleto());
   });
 
-  // Reserva para quando a FV.APP.DESKUSER falha: o login devolve em "nome" o nome do token do
-  // RM ou o próprio login (ex.: "bruno.oliveira"), que vira "Bruno Oliveira". Nome com
-  // espaços passa intacto.
-  private readonly identidade = computed(() => {
-    const user = this.authService.currentUser();
-    const nome = (user?.nome || user?.username || '').trim();
-    if (!nome) return 'Usuário';
-    if (/\s/.test(nome)) return nome;
-    return nome
-      .split(/[._-]+/)
-      .filter(Boolean)
-      .map((parte) => parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1))
-      .join(' ');
-  });
+  /** Reserva para quando a FV.APP.DESKUSER falha (ver nomeDoLogin). */
+  private readonly identidade = computed(() => nomeDoLogin(this.authService.currentUser()));
 
   @HostListener('document:click', ['$event'])
   fecharMenuAoClicarFora(event: MouseEvent): void {
@@ -146,6 +137,11 @@ export class UserAvatarComponent {
   abrirPermissoes(): void {
     this.menuAberto.set(false);
     void this.router.navigateByUrl(`/${ROTA_PERMISSOES}`);
+  }
+
+  abrirPerfil(): void {
+    this.menuAberto.set(false);
+    void this.router.navigateByUrl(`/${ROTA_PERFIL}`);
   }
 
   /** O logout do AuthService já leva para /login. */

@@ -82,6 +82,16 @@ export class App {
     { initialValue: 'Painel' },
   );
 
+  /** Telas cheias (rota com `data.semMenuLateral`, como Meu perfil): no computador, sem o menu lateral. */
+  readonly semMenuLateral = toSignal(
+    this.router.events.pipe(
+      filter((e): e is NavigationEnd => e instanceof NavigationEnd),
+      map(() => this.dadoDaRota('semMenuLateral') === true),
+      startWith(false),
+    ),
+    { initialValue: false },
+  );
+
   readonly activeRoute = computed(() => this.currentUrl());
   readonly isAuthRoute = computed(() => this.activeRoute() === 'login');
 
@@ -116,8 +126,13 @@ export class App {
   }
 
   private readBreadcrumb(): string {
+    return (this.dadoDaRota('breadcrumb') as string | undefined) ?? 'Painel';
+  }
+
+  /** Um campo do `data` da rota aberta (a mais interna). */
+  private dadoDaRota(chave: string): unknown {
     let route = this.activatedRoute.firstChild;
     while (route?.firstChild) route = route.firstChild;
-    return (route?.snapshot.data?.['breadcrumb'] as string) ?? 'Painel';
+    return route?.snapshot.data?.[chave];
   }
 }

@@ -1,0 +1,92 @@
+<div class="perfil">
+  <div class="perfil-topo">
+    <button type="button" class="perfil-voltar" (click)="voltar()">
+      <mat-icon aria-hidden="true">chevron_left</mat-icon>
+      <span>Voltar</span>
+    </button>
+    <div class="perfil-titulos">
+      <h1>Meu perfil</h1>
+      <p>Seus dados no cadastro da escola e os aparelhos com que você entra sem senha.</p>
+    </div>
+  </div>
+
+  <div class="perfil-colunas">
+    <app-card class="perfil-identidade">
+      <div class="perfil-quem">
+        <div class="perfil-foto">
+          @if (foto(); as src) {
+            <img [src]="src" alt="" (error)="fotoComErro.set(src)" />
+          } @else {
+            <span aria-hidden="true">{{ iniciais() }}</span>
+          }
+        </div>
+        <div class="perfil-nome-bloco">
+          <h2 class="perfil-nome">{{ nome() }}</h2>
+          @if (perfil().funcao; as funcao) {
+            <span class="perfil-funcao">{{ funcao }}</span>
+          }
+        </div>
+        @if (perfil().unidade; as unidade) {
+          <span class="perfil-chip">{{ unidade }}</span>
+        }
+      </div>
+
+      @if (status() === 'carregando') {
+        <p class="perfil-aviso" role="status">Carregando os seus dados…</p>
+      } @else {
+        @if (status() === 'indisponivel') {
+          <p class="perfil-aviso perfil-aviso--erro" role="status">Não foi possível carregar os seus dados agora.</p>
+        }
+        <dl class="perfil-dados">
+          <div class="perfil-linha">
+            <mat-icon aria-hidden="true">badge</mat-icon>
+            <dt>Chapa</dt>
+            <dd class="perfil-chapa">
+              @if (chapa(); as chapa) {
+                <span class="perfil-mono">{{ chapa }}</span>
+                <button type="button" class="perfil-copiar" aria-label="Copiar chapa" title="Copiar chapa" (click)="copiarChapa()">
+                  <mat-icon aria-hidden="true">content_copy</mat-icon>
+                </button>
+              } @else {
+                —
+              }
+            </dd>
+          </div>
+          <div class="perfil-linha">
+            <mat-icon aria-hidden="true">apartment</mat-icon>
+            <dt>Unidade</dt>
+            <dd>{{ perfil().unidade || '—' }}</dd>
+          </div>
+          <div class="perfil-linha">
+            <mat-icon aria-hidden="true">groups</mat-icon>
+            <dt>Seção</dt>
+            <dd>{{ perfil().secao || '—' }}</dd>
+          </div>
+          <div class="perfil-linha">
+            <mat-icon aria-hidden="true">mail</mat-icon>
+            <dt>E-mail</dt>
+            <dd class="perfil-email">{{ perfil().email || '—' }}</dd>
+          </div>
+          <div class="perfil-linha">
+            <mat-icon aria-hidden="true">person</mat-icon>
+            <dt>Usuário</dt>
+            <dd>{{ login() || '—' }}</dd>
+          </div>
+        </dl>
+      }
+      <p class="perfil-nota">Algum dado errado? Ele vem do seu cadastro na escola: peça a correção ao RH.</p>
+    </app-card>
+
+    <!-- Entrar com biometria (lib): no celular ativa neste aparelho; no computador lista e remove. Sem resposta do
+         servidor, ou com a biometria desligada nele, não aparece. -->
+    @if (login()) {
+      <saea-biometric-devices
+        class="perfil-biometria"
+        [login]="login()"
+        (activated)="aoAtivarBiometria()"
+        (removed)="aoRemoverAparelho($event.name)"
+        (failed)="aoFalharBiometria($event)"
+      />
+    }
+  </div>
+</div>

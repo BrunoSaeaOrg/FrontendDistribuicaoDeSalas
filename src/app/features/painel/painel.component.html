@@ -33,7 +33,7 @@
           [attr.aria-pressed]="unidades().includes(u.id)"
           (click)="toggleUnidade(u.id)"
         >
-          <span class="painel-unit-dot" [style.background]="u.cor"></span>
+          <span class="painel-unit-dot" [style.background]="u.cor" [style.color]="u.cor"></span>
           <span>{{ u.nome }}</span>
         </button>
       }

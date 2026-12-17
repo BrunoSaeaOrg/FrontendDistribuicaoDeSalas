@@ -158,13 +158,28 @@
   background: var(--saea-primary-fill);
   color: #fff;
 }
-/* No escuro o ícone ativo e os outros são do mesmo marinho: o destaque vem da linha. */
+/*
+ * Escuro (Petróleo), Clássico: painel com fio, ícones num quadrado ciano translúcido; o item ativo
+ * ganha a pílula ciano e o quadrado aceso com o ícone escuro. A Barra lateral, mais abaixo, troca
+ * isto pelos tokens --saea-menu-* (mesma especificidade, vem depois).
+ */
+:host-context([data-theme='dark']) .saea-side {
+  border: 1px solid var(--saea-border);
+}
 :host-context([data-theme='dark']) .saea-side-item-icon {
-  background: var(--saea-primary);
-  color: #fff;
+  background: var(--saea-acento-suave);
+  color: var(--saea-primary-strong);
 }
 :host-context([data-theme='dark']) .saea-side-item--active {
-  background: color-mix(in srgb, var(--saea-primary) 60%, transparent);
+  background: var(--saea-acento-suave);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--saea-acento) 30%, transparent);
+}
+:host-context([data-theme='dark']) .saea-side-item--active .saea-side-item-icon {
+  background: var(--saea-acento);
+  color: var(--saea-acento-ink);
+}
+:host-context([data-theme='dark']) .saea-side-item--active .saea-side-item-label {
+  color: var(--saea-primary-strong);
 }
 
 .saea-side-item-text {
@@ -261,4 +276,11 @@
 }
 .saea-side--lateral .saea-side-item--active .saea-side-item-icon mat-icon {
   color: var(--saea-menu-ativo-icone);
+}
+
+/* Escuro (Petróleo), Barra lateral: a coluna do menu ganha fio no alto e à direita, seguindo a curva. */
+:host-context([data-theme='dark']) .saea-side--lateral {
+  border: 1px solid var(--saea-menu-borda, transparent);
+  border-left: none;
+  border-bottom: none;
 }

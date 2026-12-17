@@ -177,7 +177,7 @@ export function saeaSearchMatches(label: string, query: string): boolean {
       position: relative;
       display: flex;
       align-items: center;
-      background: var(--saea-surface);
+      background: var(--saea-field-bg, var(--saea-surface));
       border: 1px solid var(--saea-border);
       border-radius: var(--radius-sm);
       transition:

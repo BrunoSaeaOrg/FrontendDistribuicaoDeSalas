@@ -70,8 +70,20 @@
 
         <button type="button" class="saea-login-forgot" (click)="abrirRecuperacaoSenha()">Esqueceu sua senha?</button>
       </form>
+
+      <!-- Só no celular que ativou a biometria (lib SAEA). No computador e em quem não ativou, não aparece nada. -->
+      <saea-biometric-login-button
+        [disabled]="isLoading()"
+        (signedIn)="aoEntrarComBiometria($event)"
+        (failed)="aoFalharBiometria($event)"
+      />
     }
   </div>
+
+  <!-- "Entrar com Face ID?" depois do login com senha, quando a lib decide perguntar. -->
+  @if (ofertaBiometria(); as oferta) {
+    <saea-biometric-offer [login]="oferta.login" [preparation]="oferta.preparo" (done)="aoTerminarOferta()" />
+  }
 
   <div class="saea-login-copyright">
     <img

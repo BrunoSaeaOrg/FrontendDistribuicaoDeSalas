@@ -19,17 +19,20 @@
   <div class="saea-shell saea-shell--lateral">
     <app-header />
 
-    <div class="saea-body">
-      <div class="saea-side-wrap">
-        <app-side-panel
-          [items]="navItems()"
-          [collapsed]="navCollapsed()"
-          [activeRoute]="activeRoute()"
-          variante="lateral"
-          (toggle)="navCollapsed.set(!navCollapsed())"
-          (itemClick)="onItemClick($event)"
-        />
-      </div>
+    <div class="saea-body" [class.saea-body--sem-menu]="semMenuLateral()">
+      <!-- Telas cheias (Meu perfil) abrem sem o menu lateral. -->
+      @if (!semMenuLateral()) {
+        <div class="saea-side-wrap">
+          <app-side-panel
+            [items]="navItems()"
+            [collapsed]="navCollapsed()"
+            [activeRoute]="activeRoute()"
+            variante="lateral"
+            (toggle)="navCollapsed.set(!navCollapsed())"
+            (itemClick)="onItemClick($event)"
+          />
+        </div>
+      }
 
       <div class="saea-conteudo">
         <main class="saea-main">
@@ -45,16 +48,18 @@
   <div class="saea-shell">
     <app-header />
 
-    <div class="saea-body">
-      <div class="saea-side-wrap">
-        <app-side-panel
-          [items]="navItems()"
-          [collapsed]="navCollapsed()"
-          [activeRoute]="activeRoute()"
-          (toggle)="navCollapsed.set(!navCollapsed())"
-          (itemClick)="onItemClick($event)"
-        />
-      </div>
+    <div class="saea-body" [class.saea-body--sem-menu]="semMenuLateral()">
+      @if (!semMenuLateral()) {
+        <div class="saea-side-wrap">
+          <app-side-panel
+            [items]="navItems()"
+            [collapsed]="navCollapsed()"
+            [activeRoute]="activeRoute()"
+            (toggle)="navCollapsed.set(!navCollapsed())"
+            (itemClick)="onItemClick($event)"
+          />
+        </div>
+      }
 
       <main class="saea-main">
         <!-- <div class="saea-main-top">

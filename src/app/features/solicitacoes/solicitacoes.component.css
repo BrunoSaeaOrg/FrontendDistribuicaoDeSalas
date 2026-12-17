@@ -237,3 +237,11 @@
     grid-area: status;
   }
 }
+
+/* Escuro (Petróleo): linhas zebradas e a linha sob o ponteiro em ciano translúcido. */
+:host-context([data-theme='dark']) .sol-tabela tbody tr:nth-child(even) > * {
+  background: var(--saea-zebra);
+}
+:host-context([data-theme='dark']) .sol-tabela tbody tr:hover > * {
+  background: var(--saea-acento-suave);
+}

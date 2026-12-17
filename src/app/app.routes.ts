@@ -3,6 +3,7 @@ import { SaeaScreenMeta } from '@sistemas-saea/saea-design-system/permissions';
 import { environment } from '../environments/environment';
 import { authGuard } from './core/auth/auth.guard';
 import { ROTA_SEM_ACESSO, telaLiberadaGuard } from './core/auth/tela-liberada.guard';
+import { rotaPerfil } from './features/perfil/perfil.routes';
 import { rotaPermissoes } from './features/permissoes/permissoes.routes';
 
 /**
@@ -101,6 +102,9 @@ export const routes: Routes = [
   // Tela de Permissões (/permissoes), cópia da lib com o padrão "Editar" marcado: só abre com Ver permitido
   // nela (o backend também confere). As unidades e séries de cada usuário ficam numa aba dela.
   rotaPermissoes({ canActivate: guardas }),
+  // Meu perfil (/perfil), pelo menu da foto: qualquer pessoa logada; fora do menu e da lista de Permissões, e sem o
+  // menu lateral.
+  rotaPerfil,
   // Quem não pode ver nenhuma tela. Fora do menu e da lista de Permissões.
   {
     path: ROTA_SEM_ACESSO,

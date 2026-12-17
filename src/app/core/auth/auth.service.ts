@@ -51,6 +51,19 @@ export class AuthService {
   }
 
   /**
+   * "Entrar com biometria": o botão da lib já conferiu a digital ou o rosto e o backend devolveu a mesma resposta do
+   * login com senha. Grava a sessão do mesmo jeito. Lança se a resposta não abrir uma sessão.
+   */
+  iniciarSessaoComBiometria(raw: unknown): LoginApiResponse {
+    const response = raw as LoginApiResponse | null;
+    if (!response?.success || !response.token || !response.user) {
+      throw new Error(response?.message || 'Não foi possível entrar com a biometria.');
+    }
+    this.persistSession(response);
+    return response;
+  }
+
+  /**
    * Dados cadastrais do usuario logado (FV.APP.DESKUSER). O backend ignora o CODUSUARIO
    * abaixo e sempre usa o `sub` do JWT — ele so vai no body pra aparecer no Payload do
    * DevTools (debug visual de qual usuario esta sendo consultado).

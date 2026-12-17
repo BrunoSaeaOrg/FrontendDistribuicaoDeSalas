@@ -51,7 +51,7 @@
                 }
               ],
               "outputHashing": "all",
-              "baseHref": "/ocupacao_salas/",
+              "baseHref": "/gestaodesalas/",
               "fileReplacements": [
                 {
                   "replace": "src/environments/environment.ts",

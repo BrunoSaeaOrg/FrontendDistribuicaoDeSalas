@@ -629,3 +629,28 @@
     animation-duration: 2.4s;
   }
 }
+
+/* Escuro (Petróleo), no computador: os filtros numa barra de vidro. */
+@media (min-width: 881px) {
+  :host-context([data-theme='dark']) .ocup-filters {
+    padding: var(--sp-4);
+    border: 1px solid var(--saea-vidro-borda);
+    border-radius: var(--radius-lg);
+    background: var(--saea-vidro-bg);
+    box-shadow: var(--saea-vidro-brilho);
+  }
+}
+
+/* Escuro (Petróleo): linhas zebradas e a linha sob o ponteiro em ciano translúcido. */
+:host-context([data-theme='dark']) .ocup-table tbody tr:nth-child(even) > * {
+  background: var(--saea-zebra);
+}
+:host-context([data-theme='dark']) .ocup-table tbody tr:hover > * {
+  background: var(--saea-acento-suave);
+}
+
+/* Escuro (Petróleo): a aba ativa acende em ciano, com o texto escuro. */
+:host-context([data-theme='dark']) .ocup-tab--active {
+  background: var(--saea-acento);
+  color: var(--saea-acento-ink);
+}

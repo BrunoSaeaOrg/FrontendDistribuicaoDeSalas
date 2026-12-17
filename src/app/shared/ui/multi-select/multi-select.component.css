@@ -49,7 +49,8 @@
   padding: var(--_respiro);
   font-size: var(--fs-lg);
   font-family: var(--font-body);
-  background: var(--saea-surface);
+  /* --saea-field-bg só existe no escuro (campo um degrau acima do cartão). */
+  background: var(--saea-field-bg, var(--saea-surface));
   border: 1px solid var(--saea-border);
   border-radius: var(--radius-sm);
   cursor: pointer;

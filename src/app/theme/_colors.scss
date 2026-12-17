@@ -44,25 +44,31 @@ $unit-sta-helena: #b5e6a2;
 $unit-d-fernando: #a6aaff;
 $unit-m-leonia: #f2ceef;
 
-// Modo escuro
-// No escuro, moldura (cabeçalho e menu lateral) e destaques (ícones, switches, botões) são o
-// mesmo azul-marinho. O "strong" segue ciano: é cor de texto, e marinho sobre o fundo escuro
-// não se lê.
-$dark-chrome: #1f325b;
-$dark-primary: #1f325b;
-$dark-primary-strong: #7fdcee;
-$dark-bg: #10151c;
-$dark-surface: #1a2129;
-$dark-surface-sunken: #141a21;
-$dark-chip-bg: #232c37;
-$dark-border: #2c3644;
-$dark-ink: #e6edf3;
-$dark-ink-soft: #9fb0c0;
-$dark-ink-faint: #64758a;
-$dark-danger: #f0655a;
-$dark-warning: #f4b344;
-$dark-info: #f4b344;
-$dark-success: #5ddb8b;
+// Modo escuro: paleta Petróleo (modelo B, escolhida em 2026-12-17 no canvas "Dark mode · 3 modelos").
+// Quase preto puxado para o petróleo, superfícies em degraus e o ciano da marca aceso. Vale nos dois
+// layouts (Clássico e Barra lateral) e no celular. A tela de login fica fora: é sempre clara e tem o
+// formato único de todos os apps.
+// - $dark-primary é preenchimento com texto branco por cima (contrato da lib): teal médio, 4.7:1.
+// - $dark-acento é o ciano aceso do modelo: brilho, contorno e aba ativa (com texto escuro).
+// - $dark-primary-strong é texto e ícone de destaque.
+$dark-chrome: #0c1b20;
+$dark-primary: #187f96;
+$dark-primary-strong: #74d8ee;
+$dark-acento: #3ac2e0;
+$dark-acento-ink: #03191e;
+$dark-bg: #061013;
+$dark-surface: #0c1b20;
+$dark-surface-sunken: #091619;
+$dark-field: #0f2328;
+$dark-chip-bg: #13282e;
+$dark-border: #1a343b;
+$dark-ink: #e4f2f5;
+$dark-ink-soft: #97b6bd;
+$dark-ink-faint: #7d9ba2;
+$dark-danger: #ff7d6e;
+$dark-warning: #f2b552;
+$dark-info: #f2b552;
+$dark-success: #55d28f;
 $dark-holiday: #7a3e0a;
 $dark-vacation: #f0c94f;
 $dark-external: #c98cf0;
@@ -116,7 +122,7 @@ $dark-external: #c98cf0;
   --saea-primary: #{$dark-primary};
   --saea-primary-strong: #{$dark-primary-strong};
   --saea-primary-fill: #{$dark-primary};
-  --saea-primary-gradient: linear-gradient(135deg, #2d4a85 0%, #{$dark-primary} 100%);
+  --saea-primary-gradient: linear-gradient(135deg, #1f93ad 0%, #{$dark-primary} 100%);
   --saea-primary-gradient-deep: var(--saea-primary-gradient);
   --saea-chrome: #{$dark-chrome};
   --saea-bg: #{$dark-bg};
@@ -136,8 +142,19 @@ $dark-external: #c98cf0;
   --saea-vacation: #{$dark-vacation};
   --saea-external: #{$dark-external};
   --elev-1: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --elev-2: 0 2px 10px rgba(0, 0, 0, 0.55);
-  --elev-3: 0 10px 28px rgba(0, 0, 0, 0.6);
+  --elev-2: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --elev-3: 0 18px 40px rgba(0, 0, 0, 0.55);
+  // Só do escuro: o claro não define estes. Quem usa tem fallback ou está dentro de [data-theme=dark].
+  --saea-acento: #{$dark-acento};
+  --saea-acento-ink: #{$dark-acento-ink};
+  --saea-acento-suave: rgba(58, 194, 224, 0.13);
+  --saea-field-bg: #{$dark-field};
+  --saea-zebra: rgba(255, 255, 255, 0.025);
+  --saea-elev-cartao: 0 18px 40px rgba(0, 0, 0, 0.35);
+  // Barra de filtros "de vidro": fio ciano, degradê branco quase nulo e um brilho no alto.
+  --saea-vidro-borda: rgba(58, 194, 224, 0.17);
+  --saea-vidro-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(255, 255, 255, 0.015));
+  --saea-vidro-brilho: inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 // Layout "Barra lateral", paleta Névoa (escolhida em 2026-11-03): os cinzas puxam para o
@@ -168,29 +185,19 @@ $dark-external: #c98cf0;
   --saea-menu-sombra: inset 0 12px 16px -12px rgba(23, 48, 58, 0.12), inset -12px 0 16px -12px rgba(23, 48, 58, 0.12);
 }
 
-// No escuro da Névoa o primário é petróleo, não o marinho do Clássico: marinho sobre estes cinzas
-// esverdeados some. O "strong" segue ciano, que é cor de texto.
+// No escuro a Barra lateral usa a mesma paleta Petróleo do resto do app (reaplicada aqui porque a
+// Névoa clara acima também vale dentro do shell no escuro). O menu é uma coluna um degrau acima do
+// fundo, com fio no alto e à direita (side-panel); o item ativo é uma pílula ciano translúcida.
 @mixin barra-lateral-dark {
-  --saea-primary: #2a8aa0;
-  --saea-primary-strong: #7fdcee;
-  --saea-primary-fill: #2a8aa0;
-  --saea-primary-gradient: linear-gradient(135deg, #35a0b8 0%, #2a8aa0 100%);
-  --saea-chrome: #14212a;
-  --saea-surface: #14212a;
-  --saea-surface-sunken: #101b22;
-  --saea-bg: #0d171d;
-  --saea-chip-bg: #1b2b35;
-  --saea-border: #243742;
-  --saea-ink: #e2eef2;
-  --saea-ink-soft: #9cb4bd;
-  --saea-ink-faint: #627c87;
-  --saea-menu-bg: #0d171d;
-  --saea-menu-ink: #e2eef2;
-  --saea-menu-icone: #8fa9b3;
-  --saea-menu-hover: color-mix(in srgb, #14212a 70%, transparent);
-  --saea-menu-ativo-bg: #14212a;
-  --saea-menu-ativo-ink: #e2eef2;
-  --saea-menu-ativo-icone: #7fdcee;
-  --saea-menu-ativo-sombra: 0 1px 3px rgba(0, 0, 0, 0.45);
-  --saea-menu-sombra: inset 0 12px 16px -12px rgba(0, 0, 0, 0.45), inset -12px 0 16px -12px rgba(0, 0, 0, 0.45);
+  @include custom-properties-dark;
+  --saea-menu-bg: #081518;
+  --saea-menu-borda: #13282e;
+  --saea-menu-ink: #{$dark-ink-soft};
+  --saea-menu-icone: #{$dark-ink-soft};
+  --saea-menu-hover: rgba(255, 255, 255, 0.04);
+  --saea-menu-ativo-bg: rgba(58, 194, 224, 0.13);
+  --saea-menu-ativo-ink: #{$dark-primary-strong};
+  --saea-menu-ativo-icone: #{$dark-acento};
+  --saea-menu-ativo-sombra: none;
+  --saea-menu-sombra: none;
 }

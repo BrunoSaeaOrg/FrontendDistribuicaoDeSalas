@@ -1,0 +1,219 @@
+/* Tela cheia (sem o menu lateral): ocupa a coluna do conteúdo e rola sozinha se faltar altura. */
+:host {
+  display: block;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  font-family: var(--font-body);
+  color: var(--saea-ink);
+}
+
+/* Alinhada à esquerda, debaixo do logo, e não centralizada como no portal. */
+.perfil {
+  max-width: 1200px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-5);
+  padding-bottom: var(--sp-2);
+}
+
+.perfil-topo {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  flex-wrap: wrap;
+}
+
+.perfil-voltar {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--touch-min);
+  padding: 0 var(--sp-4) 0 var(--sp-2);
+  border: 1px solid var(--saea-border);
+  border-radius: var(--radius-pill);
+  background: var(--saea-surface);
+  color: var(--saea-ink);
+  font: inherit;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+  cursor: pointer;
+  transition: background var(--dur-short) var(--ease-out);
+}
+.perfil-voltar:hover {
+  background: var(--saea-surface-sunken);
+}
+.perfil-voltar:focus-visible,
+.perfil-copiar:focus-visible {
+  outline: 2px solid var(--saea-primary);
+  outline-offset: 2px;
+}
+
+.perfil-titulos h1 {
+  margin: 0;
+  font-size: var(--fs-3xl);
+  font-weight: 600;
+}
+.perfil-titulos p {
+  margin: 2px 0 0;
+  font-size: var(--fs-lg);
+  color: var(--saea-ink-soft);
+}
+
+/* Identidade estreita à esquerda, biometria larga à direita; em tela estreita, uma embaixo da outra. */
+.perfil-colunas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--sp-5);
+}
+.perfil-identidade {
+  flex: 1 1 300px;
+  max-width: 380px;
+}
+.perfil-biometria {
+  flex: 999 1 420px;
+  min-width: 0;
+}
+@media (max-width: 900px) {
+  .perfil-identidade {
+    max-width: none;
+  }
+  .perfil-biometria {
+    flex-basis: 100%;
+  }
+}
+
+.perfil-quem {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--sp-3);
+}
+
+.perfil-foto {
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--saea-primary-gradient);
+  color: #ffffff;
+  font-size: 36px;
+  font-weight: 600;
+  box-shadow: 0 0 0 4px var(--saea-surface), var(--elev-2);
+}
+.perfil-foto img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.perfil-nome-bloco {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-1);
+}
+.perfil-nome {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--fs-4xl);
+  font-weight: 600;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.perfil-funcao {
+  font-size: var(--fs-lg);
+  color: var(--saea-ink-soft);
+}
+
+.perfil-chip {
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--saea-primary) 14%, var(--saea-surface));
+  color: var(--saea-primary-strong);
+}
+
+.perfil-aviso {
+  margin: var(--sp-5) 0 0;
+  font-size: var(--fs-md);
+  color: var(--saea-ink-soft);
+}
+.perfil-aviso--erro {
+  color: var(--saea-ink);
+  font-weight: 500;
+}
+
+.perfil-dados {
+  margin: var(--sp-5) 0 0;
+  border-top: 1px solid var(--saea-border);
+}
+.perfil-linha {
+  display: grid;
+  grid-template-columns: 18px 64px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 48px;
+  padding: var(--sp-1) 0;
+  border-bottom: 1px solid var(--saea-border);
+}
+.perfil-linha:last-child {
+  border-bottom: 0;
+}
+.perfil-linha mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+  color: var(--saea-ink-soft);
+}
+.perfil-linha dt {
+  font-size: var(--fs-md);
+  color: var(--saea-ink-soft);
+}
+.perfil-linha dd {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 500;
+}
+.perfil-email {
+  overflow-wrap: anywhere;
+}
+
+.perfil-chapa {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-2);
+}
+.perfil-mono {
+  font-family: var(--font-mono);
+}
+.perfil-copiar {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--saea-primary-strong);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.perfil-copiar:hover {
+  background: color-mix(in srgb, var(--saea-primary) 12%, transparent);
+}
+.perfil-copiar mat-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 18px;
+}
+
+.perfil-nota {
+  margin: var(--sp-4) 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--saea-ink-soft);
+}

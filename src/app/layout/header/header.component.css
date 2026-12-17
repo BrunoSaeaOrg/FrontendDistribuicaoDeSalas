@@ -23,9 +23,15 @@
  * saea-header da lib: selo menor (alinhado com o menu) e, depois de um fio, "Sistema / Bem-vindo
  * de volta, Nome" numa linha; à direita só o switch de tema e o avatar.
  */
+/* Escuro (Petróleo), Clássico: barra um degrau acima do fundo, separada por um fio em vez da sombra. */
+:host-context([data-theme='dark']) .saea-header {
+  box-shadow: none;
+  border-bottom: 1px solid var(--saea-border);
+}
 :host-context(.saea-shell--lateral) .saea-header {
   background: transparent;
   box-shadow: none;
+  border-bottom: none;
   color: var(--saea-ink);
 }
 :host-context(.saea-shell--lateral) .saea-header-left {

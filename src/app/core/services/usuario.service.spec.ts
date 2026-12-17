@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 import { environment } from '../../../environments/environment';
 import { AuthUser, LoginApiResponse } from '../auth/auth.model';
 import { AuthService } from '../auth/auth.service';
-import { UsuarioService } from './usuario.service';
+import { UsuarioService, iniciaisDoNome } from './usuario.service';
 
 const URL_DADOS = `${environment.apiUrl}/auth/dados-usuario`;
 const USUARIO: AuthUser = { id: 'bruno.santos', nome: 'bruno.santos', email: '', username: 'bruno.santos' };
@@ -60,6 +60,24 @@ describe('UsuarioService', () => {
     expect(usuario.status()).toBe('ok');
     expect(usuario.nome()).toBe('BRUNO HENRIQUE SANTOS');
     expect(usuario.primeiroNome()).toBe('Bruno');
+  });
+
+  it('o perfil lê os campos do cadastro, aceitando os nomes alternativos de coluna', () => {
+    entrar();
+    http.expectOne(URL_DADOS).flush([
+      { NOME: 'FULANO DA SILVA', CHAPA: 12345, NOMEFUNCAO: ' Coordenador ', FILIAL: 'Sede', SECAO: '', DESCSECAO: 'Coordenação', EMAIL: 'fulano@exemplo.org' },
+    ]);
+    expect(usuario.perfil()).toEqual({
+      chapa: '12345',
+      funcao: 'Coordenador',
+      unidade: 'Sede',
+      secao: 'Coordenação',
+      email: 'fulano@exemplo.org',
+    });
+  });
+
+  it('sem dados, o perfil tem todos os campos nulos', () => {
+    expect(usuario.perfil()).toEqual({ chapa: null, funcao: null, unidade: null, secao: null, email: null });
   });
 
   it('capitaliza só a inicial, preservando acento', () => {
@@ -141,5 +159,15 @@ describe('UsuarioService', () => {
       http.expectOne(URL_DADOS).flush([{ NOME: 'BRUNO SANTOS', FOTO: foto }]);
       expect(usuario.foto()).toBeNull();
     });
+  });
+});
+
+describe('iniciaisDoNome', () => {
+  it.each([
+    ['FULANO DE TAL SILVA', 'FS'],
+    ['fulano', 'FU'],
+    ['  ', ''],
+  ])('%s vira "%s"', (nome, iniciais) => {
+    expect(iniciaisDoNome(nome)).toBe(iniciais);
   });
 });

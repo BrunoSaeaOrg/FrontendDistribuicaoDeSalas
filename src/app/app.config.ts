@@ -2,6 +2,7 @@ import { provideHttpClient, withInterceptors } from '@angular/common/http';
 import { ApplicationConfig, inject, provideAppInitializer, provideBrowserGlobalErrorListeners } from '@angular/core';
 import { provideNoopAnimations } from '@angular/platform-browser/animations';
 import { provideRouter } from '@angular/router';
+import { provideSaeaBiometrics } from '@sistemas-saea/saea-design-system/biometrics';
 import {
   SaeaPermissionsStore,
   provideSaeaPermissions,
@@ -53,6 +54,16 @@ export const appConfig: ApplicationConfig = {
     provideSaeaPermissions({ store: storeDasPermissoes, profiles: true, restrictions: false }),
     // Sino de novidades do cabeçalho (lista em layout/novidades/novidades.ts).
     provideNovidades(),
+    // "Entrar com biometria" (lib SAEA + pacote Saea.Biometria no back), só no celular. O apiUrl já termina em /api,
+    // então a rota é auth/biometria. A chave do localStorage é deste app: os sistemas SAEA ficam todos no mesmo
+    // endereço e o localStorage é dele, então com a chave padrão um app apagaria o registro do outro.
+    provideSaeaBiometrics({
+      apiUrl: environment.apiUrl,
+      route: 'auth/biometria',
+      storageKey: 'gestao-salas.biometria',
+      appLabel: 'a Gestão de Salas',
+      profileLabel: 'Meu perfil, no menu da sua foto',
+    }),
     // Layout e tema do colaborador (e o login sempre claro) já na primeira tela.
     provideAppInitializer(() => {
       inject(PreferenciasService);

@@ -97,6 +97,16 @@
 }
 
 /*
+ * Escuro (Petróleo), Clássico no computador: o cartão ganha a sombra funda do modelo. Fica antes da
+ * regra da Barra lateral (mesma especificidade), que continua sem cartões também no escuro.
+ */
+@media (min-width: 881px) {
+  :host-context([data-theme='dark']) {
+    box-shadow: var(--saea-elev-cartao);
+  }
+}
+
+/*
  * Layout "Barra lateral" (LayoutService): sem cartões, como no mobile. O conteúdo
  * fica direto na superfície da página, para tudo parecer uma peça só.
  */

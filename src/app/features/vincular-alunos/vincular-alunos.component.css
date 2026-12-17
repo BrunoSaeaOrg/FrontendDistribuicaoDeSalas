@@ -1321,3 +1321,14 @@ li[draggable='true'] .va-cartao:active {
     transition: none;
   }
 }
+
+/* Escuro (Petróleo), no computador: os filtros numa barra de vidro. */
+@media (min-width: 881px) {
+  :host-context([data-theme='dark']) .va-filtros {
+    padding: var(--sp-4);
+    border: 1px solid var(--saea-vidro-borda);
+    border-radius: var(--radius-lg);
+    background: var(--saea-vidro-bg);
+    box-shadow: var(--saea-vidro-brilho);
+  }
+}

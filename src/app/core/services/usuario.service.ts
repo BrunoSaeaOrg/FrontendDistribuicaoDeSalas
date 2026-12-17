@@ -23,6 +23,48 @@ function fotoParaSrc(foto: unknown): string | null {
   return `data:${mime};base64,${valor}`;
 }
 
+/** "BRUNO OLIVEIRA SANTOS" vira "BS"; com uma palavra só, as duas primeiras letras. */
+export function iniciaisDoNome(nome: string): string {
+  const partes = nome.split(/\s+/).filter(Boolean);
+  if (!partes.length) return '';
+  const letras = partes.length > 1 ? partes[0][0] + partes[partes.length - 1][0] : partes[0].slice(0, 2);
+  return letras.toLocaleUpperCase('pt-BR');
+}
+
+/**
+ * Reserva para quando a FV.APP.DESKUSER falha: o login devolve em "nome" o nome do token do RM ou o próprio login
+ * (ex.: "bruno.oliveira"), que vira "Bruno Oliveira". Nome com espaços passa intacto.
+ */
+export function nomeDoLogin(user: { nome?: string; username?: string } | null | undefined): string {
+  const nome = (user?.nome || user?.username || '').trim();
+  if (!nome) return 'Usuário';
+  if (/\s/.test(nome)) return nome;
+  return nome
+    .split(/[._-]+/)
+    .filter(Boolean)
+    .map((parte) => parte.charAt(0).toLocaleUpperCase('pt-BR') + parte.slice(1))
+    .join(' ');
+}
+
+/** O que a tela Meu perfil mostra do cadastro (null = campo vazio). */
+export interface PerfilUsuario {
+  chapa: string | null;
+  funcao: string | null;
+  unidade: string | null;
+  secao: string | null;
+  email: string | null;
+}
+
+/** O primeiro dos nomes de coluna que vier preenchido. São os mesmos que o perfil do saeanet aceita. */
+function coluna(linha: DadosUsuarioDto | null, ...nomes: string[]): string | null {
+  for (const nome of nomes) {
+    const valor = linha?.[nome];
+    const texto = typeof valor === 'number' ? String(valor) : typeof valor === 'string' ? valor.trim() : '';
+    if (texto) return texto;
+  }
+  return null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class UsuarioService {
   private readonly authService = inject(AuthService);
@@ -46,6 +88,18 @@ export class UsuarioService {
 
   /** Foto do RM pronta para o src de um <img>, ou null se a pessoa não tem foto. */
   readonly foto = computed(() => fotoParaSrc(this._dados()?.['FOTO']));
+
+  /** Os dados da tela Meu perfil, da mesma linha da FV.APP.DESKUSER que traz a foto e o nome. */
+  readonly perfil = computed<PerfilUsuario>(() => {
+    const linha = this._dados();
+    return {
+      chapa: coluna(linha, 'CHAPA'),
+      funcao: coluna(linha, 'FUNCAO', 'NOMEFUNCAO', 'DESCFUNCAO', 'CARGO'),
+      unidade: coluna(linha, 'FILIAL', 'NOMEFILIAL', 'NOMEFANTASIA', 'NOME_PBI'),
+      secao: coluna(linha, 'SECAO', 'NOMESECAO', 'DESCSECAO', 'DESCRICAOSECAO'),
+      email: coluna(linha, 'EMAIL', 'EMAILCORPORATIVO', 'EMAIL_CORPORATIVO'),
+    };
+  });
 
   constructor() {
     effect((onCleanup) => {

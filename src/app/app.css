@@ -115,3 +115,12 @@
   box-sizing: border-box;
   overflow-y: auto;
 }
+
+/*
+ * Telas cheias (rota com data.semMenuLateral, como Meu perfil): sem o menu lateral, o conteúdo ganha o respiro da
+ * esquerda que o menu dava. Dois seletores de classe para valer também sobre o .saea-shell--lateral .saea-body.
+ */
+.saea-shell .saea-body--sem-menu {
+  padding-left: var(--sp-6);
+}
+

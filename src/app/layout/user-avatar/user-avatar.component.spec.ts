@@ -25,6 +25,10 @@ describe('UserAvatarComponent', () => {
 
   const avatar = () => el.querySelector<HTMLButtonElement>('.saea-header-avatar')!;
   const menu = () => el.querySelector<HTMLElement>('.saea-header-menu');
+  const itens = () => Array.from(menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+  /** O texto do item sem o nome do ícone ("logout Sair" vira "Sair"). */
+  const nomes = () => itens().map((i) => i.textContent?.replace(/\s+/g, ' ').replace(/^\S+ /, '').trim());
+  const item = (nome: string) => itens().find((i) => i.textContent?.includes(nome))!;
 
   function render(): void {
     fixture.detectChanges();
@@ -95,27 +99,24 @@ describe('UserAvatarComponent', () => {
     expect(avatar().textContent?.trim()).toBe('BS');
   });
 
-  it('clicar na foto abre o menu só com o Sair', () => {
+  it('clicar na foto abre o menu com Meu perfil e Sair', () => {
     expect(menu()).toBeNull();
     avatar().click();
     render();
 
     expect(avatar().getAttribute('aria-expanded')).toBe('true');
-    const itens = menu()!.querySelectorAll('[role="menuitem"]');
-    expect(itens.length).toBe(1);
-    expect(itens[0].textContent).toContain('Sair');
+    expect(nomes()).toEqual(['Meu perfil', 'Sair']);
   });
 
-  it('com Ver na tela Permissões, o menu tem "Permissões" antes do Sair e abre a tela (as unidades e séries são uma aba dela)', () => {
+  it('com Ver na tela Permissões, o menu tem "Permissões" entre Meu perfil e Sair e abre a tela (as unidades e séries são uma aba dela)', () => {
     podeVerPermissoes.set(true);
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
-    const itens = () => Array.from(menu()!.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
     avatar().click();
     render();
 
-    expect(itens().map((i) => i.textContent?.replace(/\s+/g, ' ').replace(/^\S+ /, '').trim())).toEqual(['Permissões', 'Sair']);
+    expect(nomes()).toEqual(['Meu perfil', 'Permissões', 'Sair']);
 
-    itens()[0].click();
+    item('Permissões').click();
     render();
     expect(navegar).toHaveBeenCalledWith('/permissoes');
     expect(menu()).toBeNull();
@@ -148,10 +149,22 @@ describe('UserAvatarComponent', () => {
   it('Sair fecha o menu e desloga', () => {
     avatar().click();
     render();
-    menu()!.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click();
+    item('Sair').click();
     render();
 
     expect(logout).toHaveBeenCalledTimes(1);
     expect(menu()).toBeNull();
+  });
+
+  it('Meu perfil fecha o menu e abre a tela do perfil', () => {
+    const navegar = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
+    avatar().click();
+    render();
+    item('Meu perfil').click();
+    render();
+
+    expect(navegar).toHaveBeenCalledWith('/perfil');
+    expect(menu()).toBeNull();
+    expect(logout).not.toHaveBeenCalled();
   });
 });

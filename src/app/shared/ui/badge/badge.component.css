@@ -33,3 +33,9 @@
   color: var(--saea-ink-soft);
   box-shadow: inset 0 0 0 1px var(--saea-border);
 }
+
+/* Escuro (Petróleo): o selo de status vira uma pílula tingida, com fio na cor do status. */
+:host-context([data-theme='dark']) .saea-badge:not(.saea-badge--neutral) {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 38%, transparent);
+}
