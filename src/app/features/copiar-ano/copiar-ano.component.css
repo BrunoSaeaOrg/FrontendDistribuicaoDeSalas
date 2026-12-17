@@ -259,7 +259,7 @@
   }
 }
 
-/* Escuro (Petróleo): a linha de sala sob o ponteiro em ciano translúcido (sem zebra: há linhas de unidade no meio). */
-:host-context([data-theme='dark']) .ca-tabela tbody tr.ca-sala:hover > * {
+/* A linha de sala sob o ponteiro em teal translúcido (sem zebra: há linhas de unidade no meio). */
+.ca-tabela tbody tr.ca-sala:hover > * {
   background: var(--saea-acento-suave);
 }

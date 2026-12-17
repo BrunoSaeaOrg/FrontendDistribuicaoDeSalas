@@ -11,21 +11,22 @@
   white-space: nowrap;
 }
 
+/* Status: pílula tingida com fio, tudo na cor do texto (o fundo antigo do aviso era de outro laranja). */
 .saea-badge--success {
-  background: rgba(21, 128, 61, 0.12);
   color: var(--saea-success);
 }
 .saea-badge--warning {
-  background: rgba(180, 83, 9, 0.12);
   color: var(--saea-warning);
 }
 .saea-badge--danger {
-  background: rgba(192, 57, 43, 0.12);
   color: var(--saea-danger);
 }
 .saea-badge--info {
-  background: rgba(46, 156, 181, 0.12);
   color: var(--saea-primary-strong);
+}
+.saea-badge:not(.saea-badge--neutral) {
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
 }
 /* Fora de uso (ex.: sala indisponível): cinza, distinto dos status de lotação. */
 .saea-badge--neutral {
@@ -34,7 +35,7 @@
   box-shadow: inset 0 0 0 1px var(--saea-border);
 }
 
-/* Escuro (Petróleo): o selo de status vira uma pílula tingida, com fio na cor do status. */
+/* Escuro (Petróleo): a pílula um pouco mais acesa. */
 :host-context([data-theme='dark']) .saea-badge:not(.saea-badge--neutral) {
   background: color-mix(in srgb, currentColor 14%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 38%, transparent);

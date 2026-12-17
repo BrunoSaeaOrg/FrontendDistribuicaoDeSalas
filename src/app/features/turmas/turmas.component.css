@@ -473,10 +473,10 @@
   color: var(--saea-ink-soft);
 }
 
-/* Escuro (Petróleo): linhas zebradas e a linha sob o ponteiro em ciano translúcido. */
-:host-context([data-theme='dark']) .turmas-table tbody tr:nth-child(even) > * {
+/* Linhas zebradas e a linha sob o ponteiro em teal translúcido (tokens do shell, claro e escuro). */
+.turmas-table tbody tr:nth-child(even) > * {
   background: var(--saea-zebra);
 }
-:host-context([data-theme='dark']) .turmas-table tbody tr:hover > * {
+.turmas-table tbody tr:hover > * {
   background: var(--saea-acento-suave);
 }

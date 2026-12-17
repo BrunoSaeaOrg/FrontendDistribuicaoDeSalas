@@ -630,9 +630,9 @@
   }
 }
 
-/* Escuro (Petróleo), no computador: os filtros numa barra de vidro. */
+/* No computador, os filtros numa barra de vidro (tokens --saea-vidro-* do shell, claro e escuro). */
 @media (min-width: 881px) {
-  :host-context([data-theme='dark']) .ocup-filters {
+  .ocup-filters {
     padding: var(--sp-4);
     border: 1px solid var(--saea-vidro-borda);
     border-radius: var(--radius-lg);
@@ -641,11 +641,11 @@
   }
 }
 
-/* Escuro (Petróleo): linhas zebradas e a linha sob o ponteiro em ciano translúcido. */
-:host-context([data-theme='dark']) .ocup-table tbody tr:nth-child(even) > * {
+/* Linhas zebradas e a linha sob o ponteiro em teal translúcido (tokens do shell, claro e escuro). */
+.ocup-table tbody tr:nth-child(even) > * {
   background: var(--saea-zebra);
 }
-:host-context([data-theme='dark']) .ocup-table tbody tr:hover > * {
+.ocup-table tbody tr:hover > * {
   background: var(--saea-acento-suave);
 }
 

@@ -30,40 +30,44 @@
   gap: var(--sp-4);
 }
 
+/* Uma linha de pílulas, sem caixa, nos dois layouts. */
 .painel-units-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--sp-5);
-  padding: var(--sp-3) var(--sp-4);
-  background: var(--saea-surface);
-  border: 1px solid var(--saea-border);
-  border-radius: var(--radius-lg);
-}
-/* Layout "Barra lateral": sem caixa, a barra de unidades é só uma linha da página. */
-:host-context(.saea-shell--lateral) .painel-units-bar {
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
+  gap: var(--sp-2);
 }
 
 .painel-unit-chip {
   display: flex;
   align-items: center;
-  gap: 6px;
-  border: none;
-  background: none;
-  padding: 0;
+  gap: var(--sp-2);
+  min-height: 36px;
+  padding: 0 var(--sp-4) 0 var(--sp-3);
+  border: 1px solid var(--saea-border);
+  border-radius: var(--radius-pill);
+  background: var(--saea-surface);
   cursor: pointer;
   font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
-  color: var(--saea-ink-soft);
+  color: var(--saea-ink);
   white-space: nowrap;
+  transition:
+    border-color var(--dur-short) var(--ease-out),
+    background var(--dur-short) var(--ease-out);
+}
+.painel-unit-chip:hover {
+  border-color: color-mix(in srgb, var(--saea-acento, var(--saea-primary)) 45%, transparent);
 }
 .painel-unit-chip--active {
+  border-color: var(--saea-acento, var(--saea-primary));
+  background: var(--saea-acento-suave, transparent);
   color: var(--saea-primary-strong);
+}
+/* O ponto da unidade leva a cor também em color: o anel (e o brilho no escuro) usam currentColor. */
+.painel-unit-chip .painel-unit-dot {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 18%, transparent);
 }
 
 .painel-unit-dot {
@@ -171,17 +175,20 @@
 }
 /* Turno com turma: a cor do status da sala naquele turno, igual à do badge (shared/ui/badge). */
 /* O verde é escuro: com os 12% do badge ele quase some no fundo claro, então leva mais cor. */
+/* Disponível e Quase lotada com fio fino; o fundo é sempre a cor do próprio status. */
 .painel-turno-chip--success {
   background: color-mix(in srgb, var(--saea-success) 26%, transparent);
   color: var(--saea-success);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent);
 }
 .painel-turno-chip--warning {
-  background: rgba(180, 83, 9, 0.12);
+  background: color-mix(in srgb, var(--saea-warning) 16%, transparent);
   color: var(--saea-warning);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent);
 }
-/* Excedida também tem contorno: não depende só da cor para se destacar das outras. */
+/* Excedida também tem contorno mais grosso: não depende só da cor para se destacar das outras. */
 .painel-turno-chip--danger {
-  background: rgba(192, 57, 43, 0.12);
+  background: color-mix(in srgb, var(--saea-danger) 14%, transparent);
   color: var(--saea-danger);
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
@@ -199,14 +206,24 @@
   line-height: 1;
 }
 
+/* "Ver planta" em pílula de contorno. */
 .painel-link {
-  border: none;
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 var(--sp-3);
+  border: 1px solid color-mix(in srgb, var(--saea-acento, var(--saea-primary)) 40%, transparent);
+  border-radius: var(--radius-pill);
   background: none;
   color: var(--saea-primary-strong);
   font-weight: 600;
   font-size: var(--fs-sm);
   cursor: pointer;
   white-space: nowrap;
+  transition: background var(--dur-short) var(--ease-out);
+}
+.painel-link:hover {
+  background: var(--saea-acento-suave, transparent);
 }
 
 /*
@@ -248,9 +265,9 @@
   }
 }
 
-/* Escuro (Petróleo), no computador: os filtros numa barra de vidro. */
+/* No computador, os filtros numa barra de vidro (tokens --saea-vidro-* do shell, claro e escuro). */
 @media (min-width: 881px) {
-  :host-context([data-theme='dark']) .painel-filters {
+  .painel-filters {
     padding: var(--sp-4);
     border: 1px solid var(--saea-vidro-borda);
     border-radius: var(--radius-lg);
@@ -259,65 +276,18 @@
   }
 }
 
-/* Escuro (Petróleo): linhas zebradas e a linha sob o ponteiro em ciano translúcido. */
-:host-context([data-theme='dark']) .painel-table tbody tr:nth-child(even) > * {
+/* Linhas zebradas e a linha sob o ponteiro em teal translúcido (tokens do shell, claro e escuro). */
+.painel-table tbody tr:nth-child(even) > * {
   background: var(--saea-zebra);
 }
-:host-context([data-theme='dark']) .painel-table tbody tr:hover > * {
+.painel-table tbody tr:hover > * {
   background: var(--saea-acento-suave);
 }
 
-/*
- * Escuro (Petróleo): as unidades viram pílulas com o ponto aceso na cor da unidade (o ponto leva a
- * cor também em color, para o brilho usar currentColor); "Ver planta" ganha contorno de pílula.
- */
-:host-context([data-theme='dark']) .painel-units-bar {
-  gap: var(--sp-2);
-  padding: 0;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-}
+/* Escuro (Petróleo): pílulas das unidades quase transparentes e o ponto aceso, em vez do anel. */
 :host-context([data-theme='dark']) .painel-unit-chip {
-  min-height: 36px;
-  padding: 0 var(--sp-4) 0 var(--sp-3);
-  gap: var(--sp-2);
-  border: 1px solid var(--saea-border);
-  border-radius: var(--radius-pill);
   background: rgba(255, 255, 255, 0.03);
-  color: var(--saea-ink);
-  transition: border-color var(--dur-short) var(--ease-out), background var(--dur-short) var(--ease-out);
 }
-:host-context([data-theme='dark']) .painel-unit-chip:hover {
-  border-color: color-mix(in srgb, var(--saea-acento) 45%, transparent);
-}
-:host-context([data-theme='dark']) .painel-unit-chip--active {
-  border-color: var(--saea-acento);
-  background: var(--saea-acento-suave);
-  color: var(--saea-primary-strong);
-}
-:host-context([data-theme='dark']) .painel-unit-dot {
+:host-context([data-theme='dark']) .painel-unit-chip .painel-unit-dot {
   box-shadow: 0 0 10px currentColor;
-}
-:host-context([data-theme='dark']) .painel-link {
-  display: inline-flex;
-  align-items: center;
-  min-height: 32px;
-  padding: 0 var(--sp-3);
-  border: 1px solid color-mix(in srgb, var(--saea-acento) 35%, transparent);
-  border-radius: var(--radius-pill);
-  transition: background var(--dur-short) var(--ease-out);
-}
-:host-context([data-theme='dark']) .painel-link:hover {
-  background: var(--saea-acento-suave);
-}
-:host-context([data-theme='dark']) .painel-turno-chip--success,
-:host-context([data-theme='dark']) .painel-turno-chip--warning {
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 40%, transparent);
-}
-:host-context([data-theme='dark']) .painel-turno-chip--warning {
-  background: color-mix(in srgb, var(--saea-warning) 18%, transparent);
-}
-:host-context([data-theme='dark']) .painel-turno-chip--danger {
-  background: color-mix(in srgb, var(--saea-danger) 18%, transparent);
 }

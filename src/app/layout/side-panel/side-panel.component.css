@@ -207,7 +207,7 @@
  * (--saea-menu-bg) sobre a página clara, colado à esquerda e ao pé da tela, com o canto superior
  * direito bem arredondado. Itens só com ícone e nome; o ativo vira uma aba na cor da página, como
  * se o menu se abrisse para o conteúdo. As cores, claras e escuras, são os tokens --saea-menu-*
- * do shell lateral (_colors.scss, barra-lateral-light/dark); por isso não há regras de escuro aqui.
+ * do shell (_colors.scss, shell-claro/shell-escuro); no escuro só entra o fio da coluna (fim do arquivo).
  */
 .saea-side--lateral {
   /* Começa mais abaixo do cabeçalho, na linha do topo do conteúdo, e desce até o pé da tela. */

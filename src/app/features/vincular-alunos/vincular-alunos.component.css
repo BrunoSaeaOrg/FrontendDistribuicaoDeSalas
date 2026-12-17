@@ -1322,9 +1322,9 @@ li[draggable='true'] .va-cartao:active {
   }
 }
 
-/* Escuro (Petróleo), no computador: os filtros numa barra de vidro. */
+/* No computador, os filtros numa barra de vidro (tokens --saea-vidro-* do shell, claro e escuro). */
 @media (min-width: 881px) {
-  :host-context([data-theme='dark']) .va-filtros {
+  .va-filtros {
     padding: var(--sp-4);
     border: 1px solid var(--saea-vidro-borda);
     border-radius: var(--radius-lg);

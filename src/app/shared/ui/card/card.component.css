@@ -3,7 +3,8 @@
   background: var(--saea-surface);
   border: 1px solid var(--saea-border);
   border-radius: var(--radius-lg);
-  box-shadow: var(--elev-1);
+  /* Sombra do shell (--saea-elev-cartao: suave no claro, funda no escuro); fora dele, a de sempre. */
+  box-shadow: var(--saea-elev-cartao, var(--elev-1));
   padding: var(--sp-6);
   font-family: var(--font-body);
   box-sizing: border-box;
@@ -93,16 +94,6 @@
   }
   :host + :host {
     border-top: 1px solid var(--saea-border);
-  }
-}
-
-/*
- * Escuro (Petróleo), Clássico no computador: o cartão ganha a sombra funda do modelo. Fica antes da
- * regra da Barra lateral (mesma especificidade), que continua sem cartões também no escuro.
- */
-@media (min-width: 881px) {
-  :host-context([data-theme='dark']) {
-    box-shadow: var(--saea-elev-cartao);
   }
 }
 

@@ -43,13 +43,13 @@ html[data-theme='dark'] {
   @include saea.custom-properties-dark;
 }
 
-// Layout "Barra lateral": paleta Névoa (ver _colors.scss). Os tokens ficam no shell, então só o
-// que está dentro dele muda; o Clássico e o celular continuam com os do :root.
-.saea-shell--lateral {
-  @include saea.barra-lateral-light;
+// Paleta Névoa no claro e Petróleo no escuro (ver _colors.scss), dentro do shell: os dois layouts e o
+// celular. A tela de login fica fora do shell e segue com os do :root, como em todos os apps.
+.saea-shell {
+  @include saea.shell-claro;
 }
-html[data-theme='dark'] .saea-shell--lateral {
-  @include saea.barra-lateral-dark;
+html[data-theme='dark'] .saea-shell {
+  @include saea.shell-escuro;
 }
 
 body {
